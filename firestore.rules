@@ -34,6 +34,24 @@ service cloud.firestore {
       allow read, create, update, delete: if true;
     }
 
+    // Legacy single-company collections used by MABROUK TRADER'S POS Pro.
+    // Access requires a Firebase-authenticated user; never make business records public.
+    match /sales/{saleId} {
+      allow read, create, update, delete: if signedIn();
+    }
+    match /customers/{customerId} {
+      allow read, create, update, delete: if signedIn();
+    }
+    match /debts/{debtId} {
+      allow read, create, update, delete: if signedIn();
+    }
+    match /debtPayments/{paymentId} {
+      allow read, create, update, delete: if signedIn();
+    }
+    match /savings/{recordId} {
+      allow read, create, update, delete: if signedIn();
+    }
+
     match /settings/{settingId} {
       allow read, write: if platformOwner();
     }

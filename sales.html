@@ -188,6 +188,7 @@ $('close').onclick=()=>$('detailModal').style.display='none';
 $('close2').onclick=()=>$('detailModal').style.display='none';
 $('detailModal').addEventListener('click',e=>{if(e.target===$('detailModal'))$('detailModal').style.display='none'});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('detailModal').style.display='none'});
+onSnapshot(collection(db,'sales'),snapshot=>{sales=snapshot.docs.map(d=>({id:d.id,...d.data()}));sales.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));render();},error=>{console.error('Sales cloud read failed',error);toast('Firebase sales unavailable: '+(error.code||error.message));$('resultInfo').textContent='Unable to read cloud sales. Check Firebase sign-in and Firestore rules.';});
 render();
 </script>
 <script type="module" src="auth.js"></script>

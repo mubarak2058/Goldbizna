@@ -95,14 +95,16 @@ th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #edf0ed;font-siz
 </div>
 <div class="toast" id="toast"></div>
 
-<script>
+<script type="module">
+import { db } from './firebase.js';
+import { collection, onSnapshot, doc, deleteDoc } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
 const SK='goldbizna_sales';
 let sales=[];
 const $=id=>document.getElementById(id);
 const money=n=>Number(n||0).toFixed(2);
 
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
-function load(){try{sales=JSON.parse(localStorage.getItem(SK)||'[]')}catch(e){sales=[]}if(!Array.isArray(sales))sales=[]}
+function load(){return sales}
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.st);window.st=setTimeout(()=>$('toast').style.display='none',1800)}
 function saleDateKey(value){if(!value)return '';const dt=new Date(value);return isNaN(dt.getTime())?'':dt.toISOString().slice(0,10)}
 
@@ -161,11 +163,10 @@ function show(id){
  $('grand').textContent='Total: KSh '+money(s.total);
  $('detailModal').style.display='flex';
 }
-function del(id){
+async function del(id){
  const s=sales.find(x=>String(x.id)===String(id));if(!s)return;
  if(!confirm('Delete this sale from sales history? Inventory will NOT be restored automatically.'))return;
- sales=sales.filter(x=>String(x.id)!==String(id));
- localStorage.setItem(SK,JSON.stringify(sales));render();toast('Sale removed from history');
+ try{await deleteDoc(doc(db,'sales',String(id)));toast('Sale removed from cloud history');}catch(error){console.error(error);toast('Could not delete sale from Firebase: '+(error.code||error.message));}
 }
 
 $('rows').addEventListener('click',e=>{

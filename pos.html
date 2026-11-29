@@ -49,7 +49,7 @@ footer{background:#fff!important;color:#b5121b!important}
 <div id="receiptOverlay"><div class="receiptCard"><div class="receiptPaper"><div class="receiptTop"><div class="receiptLogo">MABROUK TRADER'S</div><div class="receiptType">CASH SALE</div><div class="receiptSub">MABROUK TRADER'S POS PRO</div><div class="receiptContact">Professional Digital Sales Receipt</div><div class="receiptStamp">PAID</div></div><hr class="receiptRule"><div class="receiptInfo"><div class="infoLine"><b>Invoice No.:</b><span id="rNo">—</span></div><div class="infoLine"><b>Customer PIN:</b><span id="rCustomerPin">—</span></div><div class="infoLine"><b>Customer Name:</b><span id="rCustomer">Walk-in Customer</span></div><div class="infoLine"><b>Date:</b><span id="rDate">—</span></div><div class="infoLine"><b>Approved by:</b><span id="rServed">User</span></div><div class="infoLine"><b>Customer:</b><span id="rCustomerType">WALK-IN</span></div><div class="infoLine"><b>Mobile:</b><span id="rMobile">—</span></div><div class="infoLine"><b>Till:</b><span id="rTillNo">TILL 1</span></div><div class="infoLine"><b>Company PIN:</b><span id="rCompanyPin">—</span></div></div><div class="receiptItems"><div class="receiptItemsHead"><div>UOM</div><div class="center">Qty</div><div class="right">Price</div><div class="right">Amount</div></div><div id="rItems"></div></div><div class="receiptTotals"><div class="totalLine"><span>Total Items</span><strong id="rCount">0</strong></div><div class="totalLine"><span>Payment Method</span><strong id="rMethod">—</strong></div><div class="totalLine"><span>Subtotal</span><strong id="rSubtotal">KSh 0.00</strong></div><div class="totalLine"><span>Discount</span><strong id="rDiscount">KSh 0.00</strong></div><div class="totalLine"><span>Amount Received</span><strong id="rReceived">KSh 0.00</strong></div><div class="totalLine" id="changeLine"><span>Change Returned</span><strong id="rChange">KSh 0.00</strong></div><div class="totalLine"><span>Net Amount Collected</span><strong id="rRetained">KSh 0.00</strong></div><div class="totalLine"><span>Gross Profit</span><strong id="rProfit">KSh 0.00</strong></div><div class="totalLine" id="dueLine" style="display:none"><span>Balance Due</span><strong id="rDue">KSh 0.00</strong></div><div class="totalLine grand"><span>TOTAL</span><span>KSh <span id="rTotal">0.00</span></span></div></div><div class="receiptPayment"><div><b>Payment Details:</b> <span id="rMethod2">—</span></div><div id="mpesaRow" style="display:none;margin-top:3px"><b>M-Pesa:</b> <span id="rMpesa">—</span></div></div><div class="receiptThanks">Thank you for shopping with MABROUK TRADER'S!</div><div class="receiptFoot">We appreciate your business.</div></div><div class="receiptActions"><button class="printBtn" id="printReceipt">🖨 PRINT RECEIPT</button><button class="closeBtn" id="closeReceipt">✕ Close</button></div></div></div>
 <script type="module">
 import { db, auth } from "./firebase.js";
-import { getFirestore, collection, onSnapshot, query, orderBy, updateDoc, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { getFirestore, collection, onSnapshot, query, orderBy, updateDoc, doc, setDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
 const inventoryRef=collection(db,"inventory");
@@ -98,8 +98,16 @@ async function syncExistingSalesToCloud(){
  if(localStorage.getItem('mabrouk_sales_cloud_migrated')==='yes')return;
  let old=[];try{old=JSON.parse(localStorage.getItem(SK)||'[]')}catch(e){}
  if(!Array.isArray(old)||!old.length){localStorage.setItem('mabrouk_sales_cloud_migrated','yes');return}
+ const valid=old.filter(sale=>sale&&sale.id);
  let failed=0;
- for(const sale of old){if(!sale?.id)continue;try{await setDoc(doc(db,'sales',sale.id),sale,{merge:true})}catch(e){failed++;console.warn('Existing sale cloud migration failed:',sale.id,e)}}
+ // Upload up to 400 existing sales per Firestore batch instead of one network
+ // request per sale. This keeps older tills from generating a long sync queue.
+ for(let i=0;i<valid.length;i+=400){
+  const batch=writeBatch(db);
+  const chunk=valid.slice(i,i+400);
+  for(const sale of chunk)batch.set(doc(db,'sales',sale.id),sale,{merge:true});
+  try{await batch.commit()}catch(e){failed+=chunk.length;console.warn('Existing sales batch migration failed:',e)}
+ }
  if(!failed)localStorage.setItem('mabrouk_sales_cloud_migrated','yes');
 }
 function updateSummary(){let sales=[];try{sales=JSON.parse(localStorage.getItem(SK)||'[]')}catch(e){}if(!Array.isArray(sales))sales=[];const today=new Date().toDateString(),day=sales.filter(s=>new Date(s.date).toDateString()===today);$('todaySales').textContent='KSh '+money(day.reduce((a,s)=>a+Number(s.total||0),0));$('todayProfit').textContent='KSh '+money(day.reduce((a,s)=>a+Number(s.grossProfit||0),0));$('todayTx').textContent=day.length;let debts=[];try{debts=JSON.parse(localStorage.getItem('goldbizna_debts')||'[]')}catch(e){}$('creditOutstanding').textContent='KSh '+money((Array.isArray(debts)?debts:[]).reduce((a,d)=>a+Math.max(0,Number(d.balance||0)),0))}

@@ -1010,7 +1010,7 @@ async function sendWhatsAppTemplate(phone, { customerName, eventLabel, amount },
   const phoneNumberId = WHATSAPP_PHONE_NUMBER_ID.value();
   if (!token || !phoneNumberId) throw new Error("WhatsApp Cloud API credentials are not configured.");
   if (!settings.whatsappTemplateName) throw new Error("Set an approved WhatsApp template name first.");
-  const apiVersion = /^v\\d+\\.\\d+$/.test(settings.whatsappApiVersion || "") ? settings.whatsappApiVersion : "v27.0";
+  const apiVersion = /^v\\d+\\.\\d+$/.test(settings.whatsappApiVersion || "") ? settings.whatsappApiVersion : "v26.0";
   const response = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
@@ -1170,7 +1170,7 @@ export const getCustomerMessagingSettings = onCall(async request => {
     smsSenderId: cleanText(x.smsSenderId, 20),
     whatsappTemplateName: cleanText(x.whatsappTemplateName, 100),
     whatsappLanguage: cleanText(x.whatsappLanguage || "en", 20),
-    whatsappApiVersion: cleanText(x.whatsappApiVersion || "v27.0", 20),
+    whatsappApiVersion: cleanText(x.whatsappApiVersion || "v26.0", 20),
     businessName: cleanText(x.businessName || "MABROUK TRADER'S", 100),
     events: x.events || { sale: true, saving: true, withdrawal: true, debt: true, debtPayment: true }
   };
@@ -1184,8 +1184,8 @@ export const saveCustomerMessagingSettings = onCall(async request => {
   const smsSenderId = cleanText(input.smsSenderId, 20);
   const whatsappTemplateName = cleanText(input.whatsappTemplateName, 100);
   const whatsappLanguage = cleanText(input.whatsappLanguage || "en", 20);
-  const whatsappApiVersion = cleanText(input.whatsappApiVersion || "v27.0", 20);
-  if (!/^v\\d+\\.\\d+$/.test(whatsappApiVersion)) throw new HttpsError("invalid-argument", "WhatsApp API version must look like v27.0.");
+  const whatsappApiVersion = cleanText(input.whatsappApiVersion || "v26.0", 20);
+  if (!/^v\\d+\\.\\d+$/.test(whatsappApiVersion)) throw new HttpsError("invalid-argument", "WhatsApp API version must look like v26.0.");
   const businessName = cleanText(input.businessName || "MABROUK TRADER'S", 100);
   if (smsSenderId && !/^[A-Za-z0-9 ]{3,20}$/.test(smsSenderId)) {
     throw new HttpsError("invalid-argument", "SMS sender ID must be 3–20 letters or numbers.");

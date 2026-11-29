@@ -26,17 +26,20 @@
 </div>
 <section class="panel" style="margin-top:15px"><div class="head">Daily Sales Summary</div><div class="body" style="overflow:auto"><table class="table"><thead><tr><th>Date</th><th>Transactions</th><th>Revenue</th><th>Profit</th></tr></thead><tbody id="daily"></tbody></table></div></section>
 </main>
-<script>
+<script type="module">
+import { db } from './firebase.js';
+import { collection, onSnapshot } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
 const SK='goldbizna_sales',IK='goldbizna_inventory';const $=x=>document.getElementById(x);const money=n=>Number(n||0).toFixed(2);
 let sales=[],inventory=[];
-function load(){try{sales=JSON.parse(localStorage.getItem(SK)||'[]');inventory=JSON.parse(localStorage.getItem(IK)||'[]')}catch(e){sales=[];inventory=[]}if(!Array.isArray(sales))sales=[];if(!Array.isArray(inventory))inventory=[]}
+function load(){return true}
 function filtered(){let a=[...sales],p=$('period').value,from=$('from').value,to=$('to').value,now=new Date();if(p==='today'){let k=now.toISOString().slice(0,10);a=a.filter(s=>new Date(s.date).toISOString().slice(0,10)===k)}if(p==='month')a=a.filter(s=>{let d=new Date(s.date);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()});if(from)a=a.filter(s=>new Date(s.date).toISOString().slice(0,10)>=from);if(to)a=a.filter(s=>new Date(s.date).toISOString().slice(0,10)<=to);return a}
 function render(){load();let a=filtered(),rev=a.reduce((x,s)=>x+Number(s.total||0),0),pr=a.reduce((x,s)=>x+Number(s.grossProfit||0),0);$('revenue').textContent='KSh '+money(rev);$('profit').textContent='KSh '+money(pr);$('tx').textContent=a.length;$('avg').textContent='KSh '+money(a.length?rev/a.length:0);
 let units=inventory.reduce((x,p)=>x+Number(p.stock??p.quantity??0),0),value=inventory.reduce((x,p)=>x+Number(p.stock??p.quantity??0)*Number(p.price??0),0),low=inventory.filter(p=>Number(p.stock??p.quantity??0)<=Number(p.low??5)).length;$('stockItems').textContent=inventory.length;$('stockUnits').textContent=units;$('stockValue').textContent='KSh '+money(value);$('lowStock').textContent=low;
 let pm={};a.forEach(s=>pm[s.paymentMethod||'Unknown']=(pm[s.paymentMethod||'Unknown']||0)+Number(s.total||0));let max=Math.max(...Object.values(pm),1);$('methods').innerHTML=Object.keys(pm).length?Object.entries(pm).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`<div class="line"><div><b>${k}</b><div class="bar" style="width:180px"><div class="fill" style="width:${v/max*100}%"></div></div></div><b>KSh ${money(v)}</b></div>`).join(''):'<div class="empty">No sales.</div>';
 let prod={};a.forEach(s=>(s.items||[]).forEach(i=>{let k=i.name||'Unknown';prod[k]=(prod[k]||0)+Number(i.qty||0)}));let top=Object.entries(prod).sort((x,y)=>y[1]-x[1]).slice(0,10);$('products').innerHTML=top.length?top.map(([k,v],i)=>`<div class="line"><span>${i+1}. ${k}</span><b>${v}</b></div>`).join(''):'<div class="empty">No product sales.</div>';
 let days={};a.forEach(s=>{let k=new Date(s.date).toISOString().slice(0,10);if(!days[k])days[k]={n:0,r:0,p:0};days[k].n++;days[k].r+=Number(s.total||0);days[k].p+=Number(s.grossProfit||0)});$('daily').innerHTML=Object.entries(days).sort((x,y)=>y[0].localeCompare(x[0])).map(([d,v])=>`<tr><td>${d}</td><td>${v.n}</td><td>KSh ${money(v.r)}</td><td>KSh ${money(v.p)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No sales.</td></tr>'}
-$('refresh').onclick=render;$('period').onchange=render;$('from').onchange=render;$('to').onchange=render;$('print').onclick=()=>window.print();render();
+$('refresh').onclick=render;$('period').onchange=render;$('from').onchange=render;$('to').onchange=render;$('print').onclick=()=>window.print();let salesReady=false,inventoryReady=false;const draw=()=>{if(salesReady&&inventoryReady)render()};onSnapshot(collection(db,'sales'),snap=>{sales=snap.docs.map(d=>({id:d.id,...d.data()}));salesReady=true;draw()},err=>{console.error('Firebase sales read failed',err);$('revenue').textContent='Cloud sales unavailable';});onSnapshot(collection(db,'inventory'),snap=>{inventory=snap.docs.map(d=>({id:d.id,...d.data()}));inventoryReady=true;draw()},err=>{console.error('Firebase inventory read failed',err);$('stockItems').textContent='Cloud unavailable';});
+render();
 </script><script type="module" src="auth.js"></script>
 <script src="app-nav.js" defer></script>
 

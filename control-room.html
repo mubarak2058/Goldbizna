@@ -396,7 +396,7 @@ async function loadUsers(){
  try{
   const result=await withTimeout(httpsCallable(functions,"listPlatformUsers")({}),12000,"User directory took too long to respond.");
   userCache=result.data?.users||[];drawUsers();
- }catch(e){$("userList").textContent="User directory unavailable. Deploy updated Firebase Functions, then refresh.";}
+ }catch(e){const code=e?.code||"unknown";const detail=e?.message||"No error details returned";$("userList").textContent="Could not load staff directory ("+code+"): "+detail+" — check that the latest Firebase Functions are deployed, then tap Refresh users.";}
 }
 async function loadAuditLogs(){
  if(!ownerReady)return;

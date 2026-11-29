@@ -82,8 +82,18 @@ MABROUK TRADER'S — SAVINGS
 <section id="customerPage">
 
 <div class="card">
-<h3>Customers Savings</h3>
-<input id="search" placeholder="Search customer name...">
+<div class="customerTop"><h3>Customers Savings</h3><div style="width:190px"><button id="newCustomerBtn">＋ Add Customer</button></div></div>
+<input id="search" placeholder="Search customer name..." style="margin-top:10px">
+</div>
+<div id="newCustomerBox" class="card hidden">
+<h3>Add New Savings Customer</h3>
+<div class="grid">
+<div><label>Customer Name *</label><input id="newCustomerName" placeholder="Full name"></div>
+<div><label>Phone Number</label><input id="newCustomerPhone" type="tel" placeholder="07..."></div>
+<div><label>Notes</label><input id="newCustomerNotes" placeholder="Optional notes"></div>
+</div><br>
+<button id="saveCustomerBtn">Save Customer</button><br><br>
+<button class="gray" id="cancelCustomerBtn">Cancel</button>
 </div>
 
 <div id="customers" class="customers">
@@ -212,6 +222,7 @@ collection,addDoc,getDocs,updateDoc,deleteDoc,doc
 }from"https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
 let data=[];
+let customers=[];
 let selected="";
 let editing=null;
 
@@ -247,6 +258,11 @@ return data
 function loadCustomers(){
 
 let map={};
+
+customers.forEach(x=>{
+let n=String(x.name||"").trim();
+if(n&&!map[n])map[n]=[];
+});
 
 data.forEach(x=>{
 let n=name(x).trim();
@@ -526,20 +542,49 @@ show(e.message);
 
 $("search").oninput=loadCustomers;
 
+$("newCustomerBtn").onclick=()=>{
+$("newCustomerBox").classList.remove("hidden");
+$("newCustomerName").focus();
+};
+$("cancelCustomerBtn").onclick=()=>{
+$("newCustomerBox").classList.add("hidden");
+$("newCustomerName").value="";
+$("newCustomerPhone").value="";
+$("newCustomerNotes").value="";
+};
+$("saveCustomerBtn").onclick=async()=>{
+const customerName=$("newCustomerName").value.trim();
+const phone=$("newCustomerPhone").value.trim();
+const notes=$("newCustomerNotes").value.trim();
+if(!customerName)return show("Enter the customer's name.");
+if(customers.some(x=>String(x.name||"").trim().toLowerCase()===customerName.toLowerCase()&&String(x.phone||"").trim()===phone))return show("This customer already exists.");
+try{
+$("saveCustomerBtn").disabled=true;
+const ref=await addDoc(collection(db,"customers"),{name:customerName,phone,notes,createdAt:new Date().toISOString(),createdBy:localStorage.getItem("goldbizna_username")||"User"});
+customers.push({id:ref.id,name:customerName,phone,notes});
+$("newCustomerBox").classList.add("hidden");
+$("newCustomerName").value="";
+$("newCustomerPhone").value="";
+$("newCustomerNotes").value="";
+loadCustomers();
+show("Customer added to Firebase successfully.");
+}catch(e){console.error(e);show("Could not add customer: "+(e.message||e.code));}
+finally{$("saveCustomerBtn").disabled=false;}
+};
+
 async function load(){
 
 try{
 
 $("cloud").textContent="Loading...";
 
-let s=await getDocs(
-collection(db,"savings")
-);
-
-data=s.docs.map(x=>({
-id:x.id,
-...x.data()
-}));
+let results=await Promise.all([
+getDocs(collection(db,"savings")),
+getDocs(collection(db,"customers"))
+]);
+let s=results[0],cs=results[1];
+data=s.docs.map(x=>({id:x.id,...x.data()}));
+customers=cs.docs.map(x=>({id:x.id,...x.data()}));
 
 $("cloud").textContent="Firebase ✓";
 

@@ -224,10 +224,6 @@ $("workspaceForm").addEventListener("submit",async event=>{
  finally{busy=false;$("saveWorkspace").disabled=false;$("saveWorkspace").textContent="Save workspace";}
 });
 
-}
- event.preventDefault();if(!ownerReady||busy)return;
- if(!payload.companyId){message("Choose a company first.","bad");return;}
-});
 
 async function loadCompanies(){if(!ownerReady)return;const call=httpsCallable(functions,"listCompanies");$("companyList").textContent="Loading company records…";try{const result=await withTimeout(call({}),12000,"Company registry took too long to respond.");renderCompanies(result.data?.companies||[]);}catch(e){$("companyList").textContent="Company records are temporarily unavailable. Tap Refresh data to try again.";$("companyCount").textContent="—";$("activeCount").textContent="—";$("pendingCount").textContent="—";$("suspendedCount").textContent="—";throw e;}}
 function renderRoomCompanyOptions(){

@@ -1,5 +1,7 @@
 // Redeploy trigger: keep the callable multi-company backend in sync with the Control Room.
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
+import { defineSecret } from "firebase-functions/params";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
@@ -929,4 +931,290 @@ export const markSyncConflictReviewed = onCall(async (request) => {
     actorUid: request.auth.uid, createdAt: FieldValue.serverTimestamp()
   });
   return { status: "reviewed" };
+});
+
+
+// -----------------------------------------------------------------------------
+// CUSTOMER MESSAGING — automatic SMS + WhatsApp for consented customers.
+// Provider credentials are Firebase Secret Manager secrets, never browser code.
+// -----------------------------------------------------------------------------
+const AT_USERNAME = defineSecret("AT_USERNAME");
+const AT_API_KEY = defineSecret("AT_API_KEY");
+const WHATSAPP_ACCESS_TOKEN = defineSecret("WHATSAPP_ACCESS_TOKEN");
+const WHATSAPP_PHONE_NUMBER_ID = defineSecret("WHATSAPP_PHONE_NUMBER_ID");
+
+const MESSAGING_SETTINGS = "systemSettings/customerMessaging";
+const MESSAGE_EVENTS = {
+  sale: "Purchase receipt",
+  saving: "Savings deposit confirmation",
+  withdrawal: "Savings withdrawal confirmation",
+  debt: "Credit account update",
+  debtPayment: "Debt payment confirmation"
+};
+
+function normalizeKenyanPhone(value) {
+  let phone = String(value || "").replace(/[\\s().-]/g, "");
+  if (phone.startsWith("00")) phone = "+" + phone.slice(2);
+  if (/^0[17]\\d{8}$/.test(phone)) phone = "+254" + phone.slice(1);
+  else if (/^254[17]\\d{8}$/.test(phone)) phone = "+" + phone;
+  else if (/^[17]\\d{8}$/.test(phone)) phone = "+254" + phone;
+  return /^\\+254[17]\\d{8}$/.test(phone) ? phone : "";
+}
+
+function moneyKES(value) {
+  return "KSh " + Number(value || 0).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function customerMessageText({ customerName, eventLabel, amount, businessName, reference }) {
+  const name = customerName || "Customer";
+  const ref = reference ? " Ref: " + reference + "." : "";
+  return `Hello ${name}, ${eventLabel} at ${businessName || "MABROUK TRADER'S"}. Amount: ${moneyKES(amount)}.${ref} Thank you.`;
+}
+
+async function findMessagingCustomer({ phone, customerName }) {
+  const normalized = normalizeKenyanPhone(phone);
+  if (normalized) {
+    const variants = [normalized, normalized.slice(1), "0" + normalized.slice(4)];
+    for (const candidate of variants) {
+      const snap = await db.collection("customers").where("phone", "==", candidate).limit(1).get();
+      if (!snap.empty) return { id: snap.docs[0].id, ...snap.docs[0].data() };
+    }
+  }
+  if (customerName) {
+    const snap = await db.collection("customers").where("name", "==", String(customerName).trim()).limit(1).get();
+    if (!snap.empty) return { id: snap.docs[0].id, ...snap.docs[0].data() };
+  }
+  return null;
+}
+
+async function sendAfricaTalkingSms(phone, message, settings) {
+  const username = AT_USERNAME.value();
+  const apiKey = AT_API_KEY.value();
+  if (!username || !apiKey) throw new Error("Africa's Talking SMS credentials are not configured.");
+  const body = new URLSearchParams({ username, to: phone, message });
+  if (settings.smsSenderId) body.set("from", settings.smsSenderId);
+  const response = await fetch("https://api.africastalking.com/version1/messaging", {
+    method: "POST",
+    headers: { apiKey, Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+    body
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.SMSMessageData?.Recipients?.some(x => Number(x.statusCode) !== 101)) {
+    throw new Error(result.SMSMessageData?.Message || result.errorMessage || "Africa's Talking rejected the SMS request.");
+  }
+  return result;
+}
+
+async function sendWhatsAppTemplate(phone, { customerName, eventLabel, amount }, settings) {
+  const token = WHATSAPP_ACCESS_TOKEN.value();
+  const phoneNumberId = WHATSAPP_PHONE_NUMBER_ID.value();
+  if (!token || !phoneNumberId) throw new Error("WhatsApp Cloud API credentials are not configured.");
+  if (!settings.whatsappTemplateName) throw new Error("Set an approved WhatsApp template name first.");
+  const apiVersion = /^v\\d+\\.\\d+$/.test(settings.whatsappApiVersion || "") ? settings.whatsappApiVersion : "v22.0";
+  const response = await fetch(`https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: phone.replace(/^\\+/, ""),
+      type: "template",
+      template: {
+        name: settings.whatsappTemplateName,
+        language: { code: settings.whatsappLanguage || "en" },
+        components: [{ type: "body", parameters: [
+          { type: "text", text: String(customerName || "Customer").slice(0, 80) },
+          { type: "text", text: String(eventLabel).slice(0, 100) },
+          { type: "text", text: moneyKES(amount) }
+        ] }]
+      }
+    })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error?.message || "WhatsApp Cloud API rejected the message.");
+  return result;
+}
+
+async function dispatchCustomerEvent({ eventType, eventId, customerName, phone, amount, reference }) {
+  const settingsSnap = await db.doc(MESSAGING_SETTINGS).get();
+  const settings = settingsSnap.exists ? settingsSnap.data() : {};
+  if (settings.automaticEnabled !== true || settings.events?.[eventType] !== true) return;
+  const customer = await findMessagingCustomer({ phone, customerName });
+  if (!customer) return;
+  const normalizedPhone = normalizeKenyanPhone(phone || customer.phone);
+  if (!normalizedPhone) return;
+  const channels = [];
+  if (settings.smsEnabled === true && customer.smsConsent === true) channels.push("sms");
+  if (settings.whatsappEnabled === true && customer.whatsappConsent === true) channels.push("whatsapp");
+  if (!channels.length) return;
+
+  const logRef = db.collection("messageLogs").doc(eventType + "_" + eventId);
+  const alreadyStarted = await db.runTransaction(async tx => {
+    const existing = await tx.get(logRef);
+    if (existing.exists) return true;
+    tx.create(logRef, {
+      eventType, eventId, customerId: customer.id || "",
+      customerName: String(customer.name || customerName || "Customer").slice(0, 100),
+      phone: normalizedPhone, channels, status: "sending",
+      createdAt: FieldValue.serverTimestamp()
+    });
+    return false;
+  });
+  if (alreadyStarted) return;
+
+  const eventLabel = MESSAGE_EVENTS[eventType] || "Account update";
+  const message = customerMessageText({
+    customerName: customer.name || customerName,
+    eventLabel, amount, reference,
+    businessName: settings.businessName || "MABROUK TRADER'S"
+  });
+  const results = {};
+  for (const channel of channels) {
+    try {
+      if (channel === "sms") {
+        results.sms = await sendAfricaTalkingSms(normalizedPhone, message, settings);
+      } else {
+        results.whatsapp = await sendWhatsAppTemplate(normalizedPhone, {
+          customerName: customer.name || customerName, eventLabel, amount
+        }, settings);
+      }
+    } catch (error) {
+      results[channel] = { error: String(error?.message || error).slice(0, 500) };
+    }
+  }
+  const successful = channels.filter(channel => !results[channel]?.error);
+  const failed = channels.filter(channel => results[channel]?.error);
+  await logRef.set({
+    status: successful.length && !failed.length ? "sent" : successful.length ? "partial" : "failed",
+    results, completedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp()
+  }, { merge: true });
+}
+
+export const sendAutomaticSaleMessage = onDocumentCreated({
+  document: "sales/{saleId}",
+  secrets: [AT_USERNAME, AT_API_KEY, WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID]
+}, async event => {
+  const sale = event.data?.data();
+  if (!sale || sale.status === "CANCELLED" || sale.status === "VOID") return;
+  await dispatchCustomerEvent({
+    eventType: "sale", eventId: event.params.saleId,
+    customerName: sale.customerName, phone: sale.mobile || sale.mpesaPhone,
+    amount: sale.total, reference: sale.id || event.params.saleId
+  });
+});
+
+export const sendAutomaticSavingsMessage = onDocumentCreated({
+  document: "savings/{savingId}",
+  secrets: [AT_USERNAME, AT_API_KEY, WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID]
+}, async event => {
+  const saving = event.data?.data();
+  if (!saving || String(saving.status || "ACTIVE").toUpperCase() !== "ACTIVE") return;
+  await dispatchCustomerEvent({
+    eventType: "saving", eventId: event.params.savingId,
+    customerName: saving.customerName, phone: saving.phone || saving.mobile,
+    amount: saving.amount, reference: saving.reference || event.params.savingId
+  });
+});
+
+export const sendAutomaticWithdrawalMessage = onDocumentUpdated({
+  document: "savings/{savingId}",
+  secrets: [AT_USERNAME, AT_API_KEY, WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID]
+}, async event => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  if (!before || !after || String(before.status || "ACTIVE").toUpperCase() === "WITHDRAWN" ||
+      String(after.status || "").toUpperCase() !== "WITHDRAWN") return;
+  await dispatchCustomerEvent({
+    eventType: "withdrawal", eventId: event.params.savingId + "_withdrawal",
+    customerName: after.customerName, phone: after.phone || after.mobile,
+    amount: after.amount, reference: after.reference || event.params.savingId
+  });
+});
+
+export const sendAutomaticCreditMessage = onDocumentCreated({
+  document: "debts/{debtId}",
+  secrets: [AT_USERNAME, AT_API_KEY, WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID]
+}, async event => {
+  const debt = event.data?.data();
+  if (!debt || Number(debt.balance ?? debt.amount ?? 0) <= 0) return;
+  await dispatchCustomerEvent({
+    eventType: "debt", eventId: event.params.debtId,
+    customerName: debt.customerName, phone: debt.mobile || debt.phone,
+    amount: debt.balance ?? debt.amount, reference: debt.id || event.params.debtId
+  });
+});
+
+export const sendAutomaticDebtPaymentMessage = onDocumentUpdated({
+  document: "debts/{debtId}",
+  secrets: [AT_USERNAME, AT_API_KEY, WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID]
+}, async event => {
+  const before = event.data?.before.data();
+  const after = event.data?.after.data();
+  if (!before || !after || Number(after.paid || 0) <= Number(before.paid || 0)) return;
+  const difference = Number(after.paid || 0) - Number(before.paid || 0);
+  await dispatchCustomerEvent({
+    eventType: "debtPayment", eventId: event.params.debtId + "_paid_" + String(after.paid),
+    customerName: after.customerName, phone: after.mobile || after.phone,
+    amount: difference, reference: after.id || event.params.debtId
+  });
+});
+
+export const getCustomerMessagingSettings = onCall(async request => {
+  requirePlatformOwner(request);
+  const snap = await db.doc(MESSAGING_SETTINGS).get();
+  const x = snap.exists ? snap.data() : {};
+  return {
+    automaticEnabled: x.automaticEnabled === true,
+    smsEnabled: x.smsEnabled === true,
+    whatsappEnabled: x.whatsappEnabled === true,
+    smsSenderId: cleanText(x.smsSenderId, 20),
+    whatsappTemplateName: cleanText(x.whatsappTemplateName, 100),
+    whatsappLanguage: cleanText(x.whatsappLanguage || "en", 20),
+    whatsappApiVersion: cleanText(x.whatsappApiVersion || "v22.0", 20),
+    businessName: cleanText(x.businessName || "MABROUK TRADER'S", 100),
+    events: x.events || { sale: true, saving: true, withdrawal: true, debt: true, debtPayment: true }
+  };
+});
+
+export const saveCustomerMessagingSettings = onCall(async request => {
+  requirePlatformOwner(request);
+  const input = request.data || {};
+  const events = {};
+  for (const key of Object.keys(MESSAGE_EVENTS)) events[key] = input.events?.[key] === true;
+  const smsSenderId = cleanText(input.smsSenderId, 20);
+  const whatsappTemplateName = cleanText(input.whatsappTemplateName, 100);
+  const whatsappLanguage = cleanText(input.whatsappLanguage || "en", 20);
+  const businessName = cleanText(input.businessName || "MABROUK TRADER'S", 100);
+  if (smsSenderId && !/^[A-Za-z0-9 ]{3,20}$/.test(smsSenderId)) {
+    throw new HttpsError("invalid-argument", "SMS sender ID must be 3–20 letters or numbers.");
+  }
+  if (whatsappTemplateName && !/^[a-z0-9_]{3,100}$/.test(whatsappTemplateName)) {
+    throw new HttpsError("invalid-argument", "WhatsApp template name must use lowercase letters, numbers and underscores.");
+  }
+  await db.doc(MESSAGING_SETTINGS).set({
+    automaticEnabled: input.automaticEnabled === true,
+    smsEnabled: input.smsEnabled === true,
+    whatsappEnabled: input.whatsappEnabled === true,
+    smsSenderId, whatsappTemplateName, whatsappLanguage, businessName, events,
+    updatedBy: request.auth.uid, updatedAt: FieldValue.serverTimestamp()
+  }, { merge: true });
+  await db.collection("platformAuditLogs").add({
+    action: "customer_messaging.settings_updated",
+    actorUid: request.auth.uid, createdAt: FieldValue.serverTimestamp()
+  });
+  return { saved: true };
+});
+
+export const listCustomerMessageLogs = onCall(async request => {
+  requirePlatformOwner(request);
+  const snap = await db.collection("messageLogs").orderBy("createdAt", "desc").limit(100).get();
+  return { messages: snap.docs.map(d => {
+    const x = d.data();
+    return {
+      id: d.id, eventType: x.eventType || "", customerName: x.customerName || "",
+      phone: x.phone || "", channels: x.channels || [], status: x.status || "unknown",
+      createdAt: x.createdAt?.toDate?.()?.toISOString?.() || null,
+      results: x.results || {}
+    };
+  }) };
 });

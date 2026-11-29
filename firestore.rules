@@ -31,7 +31,7 @@ service cloud.firestore {
     // while its inventory client is migrated to companies/{companyId}/inventory.
     // This public rule is a known security exposure and must be removed after migration.
     match /inventory/{productId} {
-      allow read, create, update, delete: if true;
+      allow read, create, update, delete: if signedIn();
     }
 
     // Legacy single-company collections used by MABROUK TRADER'S POS Pro.

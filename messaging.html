@@ -42,7 +42,7 @@ main{max-width:1150px;margin:auto;padding:20px 14px 45px}h1{font-size:28px;margi
 <div class="field"><label for="smsSenderId">SMS sender ID (if approved)</label><input id="smsSenderId" maxlength="20" placeholder="MABROUK"></div>
 <div class="field"><label for="whatsappTemplateName">Approved WhatsApp template name</label><input id="whatsappTemplateName" maxlength="100" placeholder="mabrouk_customer_update"></div>
 <div class="field"><label for="whatsappLanguage">WhatsApp template language code</label><input id="whatsappLanguage" maxlength="20" value="en" placeholder="en"></div>
-<div class="field"><label for="whatsappApiVersion">Meta Graph API version</label><input id="whatsappApiVersion" maxlength="20" value="v27.0" placeholder="v27.0"></div>
+<div class="field"><label for="whatsappApiVersion">Meta Graph API version</label><input id="whatsappApiVersion" maxlength="20" value="v26.0" placeholder="v26.0"></div>
 </div>
 <p class="hint">The WhatsApp template must be approved by Meta and contain exactly three body placeholders in this order: customer name, event description, amount.</p>
 <button class="btn" id="saveSettings">Save messaging settings</button>
@@ -94,7 +94,7 @@ async function loadSettings(){
  $("smsSenderId").value=x.smsSenderId||"";
  $("whatsappTemplateName").value=x.whatsappTemplateName||"";
  $("whatsappLanguage").value=x.whatsappLanguage||"en";
- $("whatsappApiVersion").value=x.whatsappApiVersion||"v27.0";
+ $("whatsappApiVersion").value=x.whatsappApiVersion||"v26.0";
  for(const event of events)$("event-"+event).checked=x.events?.[event]===true;
 }
 async function saveSettings(){
@@ -106,7 +106,7 @@ async function saveSettings(){
   smsSenderId:$("smsSenderId").value.trim(),
   whatsappTemplateName:$("whatsappTemplateName").value.trim(),
   whatsappLanguage:$("whatsappLanguage").value.trim()||"en",
-  whatsappApiVersion:$("whatsappApiVersion").value.trim()||"v27.0",
+  whatsappApiVersion:$("whatsappApiVersion").value.trim()||"v26.0",
   events:Object.fromEntries(events.map(event=>[event,$("event-"+event).checked]))
  };
  $("saveSettings").disabled=true;

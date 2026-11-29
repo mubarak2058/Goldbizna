@@ -12,7 +12,7 @@ function requireSignedIn(request) {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in with a Firebase account first.");
 }
 
-const PLATFORM_OWNER_UID = "ZW5pqCx3FvSzxtXBiZMMC6fP5ro2";
+const PLATFORM_OWNER_UID = "nJWEZWpWwNSeGyTUymh1e2uyhes1";
 function requirePlatformOwner(request) {
   requireSignedIn(request);
   if (request.auth.uid !== PLATFORM_OWNER_UID) {

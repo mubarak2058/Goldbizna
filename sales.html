@@ -38,7 +38,7 @@ th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #edf0ed;font-siz
 @media print{body *{visibility:hidden!important}.printArea,.printArea *{visibility:visible!important}.printArea{position:absolute!important;left:0;top:0;width:100%!important}}
 </style>
   <link rel="stylesheet" href="premium.css?v=2026-11-24-fit22-fit">
-</head>
+<style id="mt-auth-lock">html:not(.mt-auth-ready) body{visibility:hidden!important}</style></head>
 <body>
 <header class="top">
 <div class="brand">🛒 MABROUK TRADER'S</div><div class="spacer"></div>
@@ -191,7 +191,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('detailModal').sty
 onSnapshot(collection(db,'sales'),snapshot=>{sales=snapshot.docs.map(d=>({id:d.id,...d.data()}));sales.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));render();},error=>{console.error('Sales cloud read failed',error);toast('Firebase sales unavailable: '+(error.code||error.message));$('resultInfo').textContent='Unable to read cloud sales. Check Firebase sign-in and Firestore rules.';});
 render();
 </script>
-<script type="module" src="auth.js"></script>
+
 <script src="app-nav.js" defer></script>
 
 <script src="./controllers/health-watchdog.js" defer></script>

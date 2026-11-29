@@ -1,3 +1,4 @@
+// Redeploy trigger: keep the callable multi-company backend in sync with the Control Room.
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";

@@ -62,6 +62,7 @@ MABROUK TRADER'S — SAVINGS
 <a href="customers.html">Customers</a>
 <a href="sales.html">Sales</a>
 <a href="savings.html">Savings</a>
+<a href="messaging.html">Messaging</a>
 <a href="reports.html">Reports</a>
 <a href="settings.html">Settings</a>
 </nav>
@@ -91,7 +92,13 @@ MABROUK TRADER'S — SAVINGS
 <div><label>Customer Name *</label><input id="newCustomerName" placeholder="Full name"></div>
 <div><label>Phone Number</label><input id="newCustomerPhone" type="tel" placeholder="07..."></div>
 <div><label>Notes</label><input id="newCustomerNotes" placeholder="Optional notes"></div>
-</div><br>
+</div>
+<div style="margin:12px 0;padding:12px;border:1px solid #ead2d8;border-radius:8px">
+<strong>Customer message consent</strong>
+<label style="display:flex;gap:8px;align-items:center;margin-top:9px"><input id="smsConsent" type="checkbox" style="width:auto"> Customer agrees to receive SMS updates</label>
+<label style="display:flex;gap:8px;align-items:center;margin-top:9px"><input id="whatsappConsent" type="checkbox" style="width:auto"> Customer agrees to receive WhatsApp updates</label>
+<small>Only tick channels the customer has explicitly agreed to receive.</small>
+</div>
 <button id="saveCustomerBtn">Save Customer</button><br><br>
 <button class="gray" id="cancelCustomerBtn">Cancel</button>
 </div>
@@ -551,21 +558,27 @@ $("newCustomerBox").classList.add("hidden");
 $("newCustomerName").value="";
 $("newCustomerPhone").value="";
 $("newCustomerNotes").value="";
+$("smsConsent").checked=false;
+$("whatsappConsent").checked=false;
 };
 $("saveCustomerBtn").onclick=async()=>{
 const customerName=$("newCustomerName").value.trim();
 const phone=$("newCustomerPhone").value.trim();
 const notes=$("newCustomerNotes").value.trim();
+const smsConsent=$("smsConsent").checked;
+const whatsappConsent=$("whatsappConsent").checked;
 if(!customerName)return show("Enter the customer's name.");
 if(customers.some(x=>String(x.name||"").trim().toLowerCase()===customerName.toLowerCase()&&String(x.phone||"").trim()===phone))return show("This customer already exists.");
 try{
 $("saveCustomerBtn").disabled=true;
-const ref=await addDoc(collection(db,"customers"),{name:customerName,phone,notes,createdAt:new Date().toISOString(),createdBy:localStorage.getItem("goldbizna_username")||"User"});
+const ref=await addDoc(collection(db,"customers"),{name:customerName,phone,notes,smsConsent,whatsappConsent,createdAt:new Date().toISOString(),createdBy:localStorage.getItem("goldbizna_username")||"User"});
 customers.push({id:ref.id,name:customerName,phone,notes});
 $("newCustomerBox").classList.add("hidden");
 $("newCustomerName").value="";
 $("newCustomerPhone").value="";
 $("newCustomerNotes").value="";
+$("smsConsent").checked=false;
+$("whatsappConsent").checked=false;
 loadCustomers();
 openCustomerPage(customerName);
 show("Customer added to Firebase successfully. You can now add a saving.");

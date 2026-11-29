@@ -31,7 +31,7 @@ body{background:#f5f7f6;color:#222;overflow-x:hidden}
 .form-grid{grid-template-columns:1fr;padding:13px}.full{grid-column:auto}.actions{padding:0 13px 13px}.activity th,.activity td{padding:10px;font-size:10px}
 }
 </style>  <link rel="stylesheet" href="premium.css?v=2026-11-24-fit22-fit">
-</head><body>
+<style id="mt-auth-lock">html:not(.mt-auth-ready) body{visibility:hidden!important}</style><script type="module" src="./auth.js"></script></head><body>
 <header class="topbar"><div class="brand">MABROUK TRADER'S <span>POS</span> PRO</div><div class="store">MABROUK TRADER'S (KSh)　⌄</div><div class="top-actions"><div onclick="location.reload()" style="cursor:pointer">↻ Refresh</div><div onclick="location.href='inventory.html'" style="cursor:pointer">＋ Add Product</div><div class="admin"><div class="avatar">A</div><div><b>Admin</b><br><small>Administrator</small></div><span>⌄</span></div></div></header>
 <aside class="sidebar"><nav class="nav">
 <a href="index.html" class="active"><span class="nav-icon">⌂</span>Home</a>
@@ -74,7 +74,7 @@ const sales = readDashboardArray('goldbizna_sales');
 document.getElementById('productCount').textContent=inv.length;document.getElementById('customerCount').textContent=cus.length;
 document.getElementById('salesTotal').textContent='KSh '+sales.filter(s=>s.date===new Date().toISOString().slice(0,10)).reduce((a,s)=>a+Number(s.total||0),0).toLocaleString();
 document.getElementById('lowStock').textContent=inv.filter(p=>Number(p.stock||0)<=Number(p.low||5)).length;
-</script></section></main><script type="module" src="auth.js"></script>
+</script></section></main>
 
 <script src="./controllers/health-watchdog.js" defer></script>
 </body></html>

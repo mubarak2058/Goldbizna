@@ -187,6 +187,10 @@ async function runHealthDiagnostics(){
  }
  return failed;
 }
+function companyScopedUrl(value,companyId){
+ try{const url=new URL(value);url.searchParams.set("companyId",companyId);return url.toString();}
+ catch(_){return value;}
+}
 function renderCompanies(companies){
  companyCache=Array.isArray(companies)?companies:[];
  renderRoomCompanyOptions();
@@ -244,7 +248,7 @@ $("workspaceForm").addEventListener("submit",async event=>{
   name:$("workspaceName").value.trim(),
   legalName:$("workspaceLegalName").value.trim(),
   phone:$("workspacePhone").value.trim(),
-  companyUrl:$("workspaceCompanyUrl").value.trim(),
+  companyUrl:companyScopedUrl($("workspaceCompanyUrl").value.trim(),$("workspaceCompanyId").value),
   country:$("workspaceCountry").value.trim(),
   currency:$("workspaceCurrency").value,
   displayName:$("workspaceDisplayName").value.trim(),
@@ -296,7 +300,7 @@ async function loadRooms(){
 }
 async function saveRoom(room,changes){
  if(!ownerReady||busy)return;
- const payload={roomId:room.id,roomName:changes.roomName??room.roomName,roomUrl:changes.roomUrl??room.roomUrl,managerEmail:changes.managerEmail??room.managerEmail??"",notes:changes.notes??room.notes??"",status:changes.status??room.status};
+ const payload={roomId:room.id,roomName:changes.roomName??room.roomName,roomUrl:companyScopedUrl(changes.roomUrl??room.roomUrl,room.companyId),managerEmail:changes.managerEmail??room.managerEmail??"",notes:changes.notes??room.notes??"",status:changes.status??room.status};
  busy=true;try{await httpsCallable(functions,"updateCompanyRoom")(payload);message("Room details updated.","good");await loadRooms();await loadAuditLogs();}
  catch(e){message("Room update failed: "+(e.message||e.code||"Check the room manager's company membership."),"bad");}
  finally{busy=false;}
@@ -310,7 +314,7 @@ function editRoom(room){
 }
 $("roomForm").addEventListener("submit",async event=>{
  event.preventDefault();if(!ownerReady||busy)return;
- const payload={companyId:$("roomCompany").value,roomName:$("roomName").value.trim(),roomUrl:$("roomUrl").value.trim(),managerEmail:$("roomManager").value.trim(),notes:$("roomNotes").value.trim()};
+ const payload={companyId:$("roomCompany").value,roomName:$("roomName").value.trim(),roomUrl:companyScopedUrl($("roomUrl").value.trim(),$("roomCompany").value),managerEmail:$("roomManager").value.trim(),notes:$("roomNotes").value.trim()};
  if(!payload.companyId||payload.roomName.length<2||!/^https:\/\//i.test(payload.roomUrl)){message("Choose a company, enter a room name and use a full HTTPS link.","bad");return;}
  busy=true;$("createRoomBtn").disabled=true;$("createRoomBtn").textContent="Creating…";
  try{const result=await httpsCallable(functions,"createCompanyRoom")(payload);message("Room created successfully. Room ID: "+result.data.roomId,"good");$("roomForm").reset();renderRoomCompanyOptions();await loadRooms();await loadAuditLogs();}

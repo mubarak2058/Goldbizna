@@ -44,7 +44,7 @@ input,select{width:100%;padding:12px;border:1px solid #dfc4c9;border-radius:8px;
   <div class="formgrid">
    <div class="field"><label for="company">Company *</label><select id="company" required><option value="">Loading companies…</option></select></div>
    <div class="field"><label for="email">Staff email *</label><input id="email" type="email" required maxlength="160" placeholder="staff@example.com"></div>
-   <div class="field"><label for="role">Access role *</label><select id="role" required><option value="staff">Staff</option><option value="manager">Manager</option><option value="viewer">Viewer — read only</option><option value="company_admin">Company administrator</option></select></div>
+   <div class="field"><label for="role">Access role *</label><select id="role" required><option value="staff">Staff — daily assigned work</option><option value="manager">Manager — supervise operations</option><option value="viewer">Viewer — read-only access</option><option value="company_admin">Company administrator — manage company users</option></select></div>
   </div>
   <div class="actions"><button class="primary" id="inviteBtn" type="submit">Create staff invitation</button><button type="reset">Clear</button><button type="button" id="refreshBtn">Refresh directory</button></div>
  </form>
@@ -64,7 +64,7 @@ import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.1.0/fire
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
 const $=id=>document.getElementById(id);
 const functions=getFunctions(undefined,"us-central1");
-const OWNER_UID="ZW5pqCx3FvSzxtXBiZMMC6fP5ro2";
+const OWNER_UID="nJWEZWpWwNSeGyTUymh1e2uyhes1";
 let ownerReady=false,busy=false,companies=[],memberships=[];
 const call=name=>httpsCallable(functions,name);
 function say(msg,type=""){const n=$("notice");n.textContent=msg;n.className="notice"+(type?" "+type:"");}
@@ -75,6 +75,7 @@ function fillCompanies(){
  const first=document.createElement("option");first.value="";first.textContent="Choose an active company";select.append(first);
  companies.filter(c=>c.status==="active").forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name||c.id;select.append(o);});
  if(companies.some(c=>c.id===current&&c.status==="active"))select.value=current;
+ else {const active=companies.filter(c=>c.status==="active");if(active.length===1)select.value=active[0].id;}
  $("companyCount").textContent=companies.filter(c=>c.status==="active").length;
 }
 function showSetupLinks(data){

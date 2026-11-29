@@ -567,7 +567,9 @@ $("newCustomerName").value="";
 $("newCustomerPhone").value="";
 $("newCustomerNotes").value="";
 loadCustomers();
-show("Customer added to Firebase successfully.");
+openCustomerPage(customerName);
+show("Customer added to Firebase successfully. You can now add a saving.");
+
 }catch(e){console.error(e);show("Could not add customer: "+(e.message||e.code));}
 finally{$("saveCustomerBtn").disabled=false;}
 };
@@ -605,7 +607,7 @@ $("today").textContent="KSh "+money(td);
 $("active").textContent=active.length;
 
 $("count").textContent=
-new Set(data.map(name).filter(Boolean)).size;
+new Set([...customers.map(x=>String(x.name||"").trim()),...data.map(name)].filter(Boolean)).size;
 
 loadCustomers();
 

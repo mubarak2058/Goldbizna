@@ -142,7 +142,7 @@ import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.1.0/fire
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
 const $=id=>document.getElementById(id);
 const functions=getFunctions(undefined,"us-central1");
-const PLATFORM_OWNER_UID="ZW5pqCx3FvSzxtXBiZMMC6fP5ro2";
+const PLATFORM_OWNER_UID="nJWEZWpWwNSeGyTUymh1e2uyhes1";
 let ownerReady=false, busy=false, companyCache=[], roomCache=[], verificationRun=0;
 function message(text,type=""){const el=$("mainNotice");el.textContent=text;el.className="notice"+(type?" "+type:"");}
 function network(){const ok=navigator.onLine;$("network").textContent=ok?"● Device online":"● Device offline";$("network").style.color=ok?"#45ce91":"#f07878";$("platformStatus").textContent=ok?"Online":"Offline";$("platformNote").textContent="Device network status";}

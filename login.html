@@ -1,18 +1,1 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="refresh" content="0;url=index.html">
-<title>MABROUK TRADER'S POS Pro</title>
-<script>
-  window.location.replace("index.html");
-</script>
-</head>
-<body>
-  <p>Opening MABROUK TRADER'S dashboard...</p>
-  <p><a href="index.html">Continue to dashboard</a></p>
-
-<script src="./controllers/health-watchdog.js" defer></script>
-</body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#c90024"><title>Secure Login | MABROUK TRADER'S POS Pro</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#fff7f8;color:#24171a;font:15px Arial}.card{width:min(430px,100%);padding:30px;background:white;border:1px solid #f0cbd2;border-radius:18px;box-shadow:0 16px 55px #5a00151a}.brand{font-size:20px;font-weight:900;color:#c90024}.tag{color:#78666b;font-size:13px;line-height:1.5;margin:9px 0 25px}h1{font-size:25px}.field{margin:17px 0}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}input{width:100%;padding:14px;border:1px solid #dfc4c9;border-radius:9px;font-size:16px}button{width:100%;padding:14px;border:0;border-radius:9px;background:#c90024;color:white;font-size:15px;font-weight:800}button:disabled{opacity:.55}.links{display:flex;justify-content:space-between;margin-top:16px}a{color:#b40020;font-size:13px;font-weight:700;text-decoration:none}.notice{display:none;margin-top:15px;padding:12px;border-radius:9px;background:#fff0f1;color:#9a1028;font-size:13px;line-height:1.5}.notice.show{display:block}footer{text-align:center;margin-top:25px;color:#8b7a7e;font-size:11px}</style><script type="module" src="./auth.js"></script></head><body><main class="card"><div class="brand">MABROUK TRADER'S · POS PRO</div><p class="tag">Secure business access. Sign in with your authorized account to continue.</p><h1>Welcome back</h1><form id="f"><div class="field"><label>Email address</label><input id="email" type="email" autocomplete="username" required placeholder="Enter your email"></div><div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" required placeholder="Enter your password"></div><button id="go">SIGN IN SECURELY</button></form><div class="links"><a href="#" id="forgot">Forgot password?</a><a href="#" id="clear">Clear fields</a></div><div id="n" class="notice" role="status"></div><footer>Protected by Firebase Authentication · Authorized users only</footer></main><script type="module">import{auth}from"./firebase.js";import{signInWithEmailAndPassword,sendPasswordResetEmail}from"https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";const $=x=>document.getElementById(x),say=t=>{$("n").textContent=t;$("n").classList.add("show")};$("f").onsubmit=async e=>{e.preventDefault();$("go").disabled=true;$("go").textContent="VERIFYING…";try{await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);location.replace("./index.html")}catch(x){say(x.code==="auth/invalid-credential"?"Email or password is incorrect.":x.message||x.code);$("go").disabled=false;$("go").textContent="SIGN IN SECURELY"}};$("forgot").onclick=async e=>{e.preventDefault();if(!$("email").value.trim()){say("Enter your email address first.");return}try{await sendPasswordResetEmail(auth,$("email").value.trim());say("If the account exists, a password reset email has been sent.")}catch(x){say(x.message||x.code)}};$("clear").onclick=e=>{e.preventDefault();$("f").reset();$("n").classList.remove("show")};</script></body></html>

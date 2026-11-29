@@ -6,7 +6,7 @@ service cloud.firestore {
     }
 
     function platformOwner() {
-      return signedIn() && request.auth.uid == "ZW5pqCx3FvSzxtXBiZMMC6fP5ro2";
+      return signedIn() && request.auth.uid == "nJWEZWpWwNSeGyTUymh1e2uyhes1";
     }
 
     function activeCompany(companyId) {
@@ -50,6 +50,14 @@ service cloud.firestore {
     }
     match /savings/{recordId} {
       allow read, create, update, delete: if signedIn();
+    }
+
+    match /users/{userId} {
+      allow read, write: if platformOwner();
+    }
+
+    match /usernames/{username} {
+      allow read, write: if platformOwner();
     }
 
     match /settings/{settingId} {

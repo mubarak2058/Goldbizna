@@ -206,13 +206,13 @@ export const listPlatformAuditLogs = onCall(async (request) => {
 // Lists recent company memberships for the signed-in platform console.
 export const listPlatformUsers = onCall(async (request) => {
   requirePlatformOwner(request);
-  const snap = await db.collection("companyMemberships")
-    .orderBy("createdAt", "desc")
-    .limit(100)
-    .get();
-  return {
-    users: snap.docs.map((d) => {
-      const data = d.data();
+  try {
+    // Do not orderBy createdAt: older invitation/membership documents may not
+    // contain that field. Read a bounded set and sort safely in memory.
+    const snap = await db.collection("companyMemberships").limit(300).get();
+    const users = snap.docs.map((d) => {
+      const data = d.data() || {};
+      const createdAt = data.createdAt?.toDate?.()?.toISOString?.() || null;
       return {
         id: d.id,
         uid: cleanText(data.uid, 128),
@@ -220,10 +220,20 @@ export const listPlatformUsers = onCall(async (request) => {
         email: cleanText(data.email, 160),
         role: cleanText(data.role, 40),
         status: cleanText(data.status, 40),
-        createdAt: data.createdAt?.toDate?.()?.toISOString?.() || null
+        createdAt,
+        _sortTime: createdAt ? Date.parse(createdAt) : 0
       };
-    })
-  };
+    }).sort((a, b) => b._sortTime - a._sortTime)
+      .map(({ _sortTime, ...user }) => user);
+    return { users };
+  } catch (error) {
+    console.error("listPlatformUsers failed", {
+      uid: request.auth?.uid || null,
+      code: error?.code || null,
+      message: error?.message || String(error)
+    });
+    throw new HttpsError("internal", "Staff directory could not be read. Check Cloud Functions logs for listPlatformUsers.");
+  }
 });
 
 // Company admins may manage memberships only inside their own company.

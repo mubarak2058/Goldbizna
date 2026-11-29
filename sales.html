@@ -134,7 +134,7 @@ function render(){
   <td><b>${esc(s.id)}</b>${s.orderRef?'<br><small>'+esc(s.orderRef)+'</small>':''}</td>
   <td>${new Date(s.date).toLocaleString()}</td>
   <td><b>${esc(s.customerName||'Walk-in Customer')}</b><br><small>${esc(s.mobile||'')}</small></td>
-  <td>${qty}</td><td><b>KSh ${money(s.total)}</b></td><td>${esc(s.paymentMethod||'—')}</td>
+  <td>${qty}</td><td><b>KSh ${money(s.total)}</b></td><td>${esc(s.paymentMethod||'—')}${Number(s.change||0)>0?'<br><small>Change: KSh '+money(s.change)+'</small>':''}</td>
   <td><span class="badge ${s.status==='CREDIT'?'credit':'paid'}">${esc(s.status||'PAID')}</span></td>
   <td><button class="action green" data-view="${esc(s.id)}">View</button>
   <button class="action red" data-delete="${esc(s.id)}">Delete</button></td>
@@ -156,11 +156,11 @@ function show(id){
  const s=sales.find(x=>String(x.id)===String(id));if(!s)return;
  $('details').innerHTML=[
  ['Invoice',s.id],['Customer',s.customerName||'Walk-in Customer'],['Date',new Date(s.date).toLocaleString()],['Served By',s.servedBy||'User'],
- ['Mobile',s.mobile||'—'],['Customer PIN',s.customerPin||'—'],['Payment',s.paymentMethod||'—'],['Status',s.status||'PAID'],
+ ['Mobile',s.mobile||'—'],['Customer PIN',s.customerPin||'—'],['Payment',s.paymentMethod||'—'],['Amount Received','KSh '+money(s.received??s.total)],['Change Returned','KSh '+money(s.change||0)],['Net Collected','KSh '+money(s.cashRetained??Math.max(0,Number(s.received??s.total)-Number(s.change||0)))],['Status',s.status||'PAID'],
  ['Till',s.tillNo||'—'],['Company PIN',s.companyPin||'—'],['M-Pesa Code',s.mpesaCode||'—'],['Order Ref',s.orderRef||'—']
  ].map(x=>`<div class="box"><small>${esc(x[0])}</small><b>${esc(x[1])}</b></div>`).join('');
  $('items').innerHTML=(s.items||[]).map(x=>`<div class="item"><div><b>${esc(x.name)}</b><br><small>${esc(x.uom||'PC')}</small></div><div>${esc(x.qty)}</div><div>KSh ${money(x.price)}</div><div>KSh ${money(x.amount)}</div></div>`).join('');
- $('grand').textContent='Total: KSh '+money(s.total);
+ $('grand').textContent='Sale Total: KSh '+money(s.total)+' · Change: KSh '+money(s.change||0);
  $('detailModal').style.display='flex';
 }
 async function del(id){

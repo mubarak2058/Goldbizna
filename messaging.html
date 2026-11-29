@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#a90020">
+<title>MABROUK TRADER'S | Customer Messaging</title>
+<link rel="stylesheet" href="premium.css?v=2026-11-29-messaging">
+<style>
+:root{--red:#bd0028;--ink:#21171a;--muted:#76666b;--line:#ead2d8;--wash:#fff6f7}
+*{box-sizing:border-box}body{margin:0;background:var(--wash);color:var(--ink);font:14px Inter,system-ui,Arial,sans-serif}
+header{background:linear-gradient(115deg,#210710,#a90025 70%,#d21b3c);color:#fff;padding:17px clamp(14px,4vw,35px);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-weight:950;font-size:18px}.links{display:flex;gap:8px;flex-wrap:wrap}.links a{color:white;text-decoration:none;border:1px solid #ffffff55;padding:9px 12px;border-radius:8px;font-size:12px;font-weight:800}
+main{max-width:1150px;margin:auto;padding:20px 14px 45px}h1{font-size:28px;margin:4px 0}.sub{color:var(--muted);line-height:1.5;margin:7px 0 18px}
+.status{padding:12px 14px;border-radius:10px;background:#fff5dc;border:1px solid #ead7a5;color:#62460b;margin:12px 0}.status.good{background:#edfff4;border-color:#b4e4c5;color:#145d31}.status.bad{background:#fff0f1;border-color:#efb9c2;color:#8e001d}
+.panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:17px;margin:13px 0;box-shadow:0 8px 24px #50001909}.panel h2{font-size:18px;margin:0 0 6px}.hint{color:var(--muted);font-size:12px;line-height:1.5;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field label{display:block;font-size:11px;font-weight:850;margin-bottom:6px;color:#5d4a50}.field input{width:100%;padding:12px;border:1px solid #e4cbd1;border-radius:9px;min-height:43px;font:inherit}
+.toggle{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;margin:8px 0}.toggle input{width:18px;height:18px;accent-color:var(--red);flex:0 0 auto}.toggle b{display:block}.toggle small{display:block;color:var(--muted);margin-top:4px;line-height:1.4}
+.btn{border:0;border-radius:9px;background:var(--red);color:white;font-weight:850;padding:12px 16px;cursor:pointer}.btn.secondary{background:#fff0f2;color:var(--red);border:1px solid #efc5cd}.btn:disabled{opacity:.55}
+.events{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.event{padding:11px;border:1px solid var(--line);border-radius:9px;display:flex;gap:9px;align-items:center}.event input{accent-color:var(--red)}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:10px;border-bottom:1px solid #f0e3e6;font-size:12px}th{background:#fff6f7;color:#705b61}
+.pill{display:inline-block;border-radius:30px;padding:4px 8px;background:#f5edf0;font-weight:800;font-size:10px}.sent{background:#e9f9ef;color:#17643a}.failed{background:#fff0f1;color:#a00020}.partial{background:#fff5dc;color:#77530a}
+@media(max-width:650px){.grid,.events{grid-template-columns:1fr}header{align-items:flex-start}.brand{font-size:15px}}
+</style>
+<style id="mt-auth-lock">html:not(.mt-auth-ready) body{visibility:hidden!important}</style>
+<script type="module" src="./auth.js"></script>
+</head>
+<body>
+<header><div class="brand">MABROUK TRADER'S · CUSTOMER MESSAGING</div><nav class="links"><a href="control-room.html">Master Control</a><a href="settings.html">Settings</a><a href="savings.html">Savings</a></nav></header>
+<main>
+<h1>Customer Messaging Centre</h1>
+<p class="sub">Automatic customer updates through SMS and WhatsApp. Provider keys stay on the Firebase server and are never displayed here.</p>
+<div id="status" class="status">Checking owner access and messaging settings…</div>
+<section class="panel">
+<h2>Automatic delivery</h2><p class="hint">Switch on only after the provider credentials and approved WhatsApp template have been configured.</p>
+<label class="toggle"><input type="checkbox" id="automaticEnabled"><span><b>Enable automatic messages</b><small>Master switch for all event-based messages.</small></span></label>
+<div class="grid">
+<div><label class="toggle"><input type="checkbox" id="smsEnabled"><span><b>SMS via Africa's Talking</b><small>Send SMS to customers who have agreed to SMS.</small></span></label></div>
+<div><label class="toggle"><input type="checkbox" id="whatsappEnabled"><span><b>WhatsApp Business Cloud API</b><small>Send approved template messages to customers who have agreed to WhatsApp.</small></span></label></div>
+</div>
+<div class="grid">
+<div class="field"><label for="businessName">Business name shown in messages</label><input id="businessName" maxlength="100" value="MABROUK TRADER'S"></div>
+<div class="field"><label for="smsSenderId">SMS sender ID (if approved)</label><input id="smsSenderId" maxlength="20" placeholder="MABROUK"></div>
+<div class="field"><label for="whatsappTemplateName">Approved WhatsApp template name</label><input id="whatsappTemplateName" maxlength="100" placeholder="mabrouk_customer_update"></div>
+<div class="field"><label for="whatsappLanguage">WhatsApp template language code</label><input id="whatsappLanguage" maxlength="20" value="en" placeholder="en"></div>
+</div>
+<p class="hint">The WhatsApp template must be approved by Meta and contain exactly three body placeholders in this order: customer name, event description, amount.</p>
+<button class="btn" id="saveSettings">Save messaging settings</button>
+</section>
+<section class="panel">
+<h2>Which events send messages?</h2><p class="hint">Only new events after activation are processed. Old sales, savings and debt records are not bulk messaged.</p>
+<div class="events">
+<label class="event"><input type="checkbox" id="event-sale"><span>Purchase / sale receipt</span></label>
+<label class="event"><input type="checkbox" id="event-saving"><span>Savings deposit confirmation</span></label>
+<label class="event"><input type="checkbox" id="event-withdrawal"><span>Savings withdrawal confirmation</span></label>
+<label class="event"><input type="checkbox" id="event-debt"><span>New credit / debt account</span></label>
+<label class="event"><input type="checkbox" id="event-debtPayment"><span>Debt payment confirmation</span></label>
+</div>
+</section>
+<section class="panel">
+<h2>Provider setup</h2><p class="hint">Credentials are added to Firebase Secret Manager, not typed into this page.</p>
+<ol>
+<li>Create an Africa's Talking account and SMS app. You need an API username/key and an approved sender ID for branded live SMS.</li>
+<li>Set Firebase secrets: <b>AT_USERNAME</b> and <b>AT_API_KEY</b>.</li>
+<li>Set WhatsApp Cloud API secrets: <b>WHATSAPP_ACCESS_TOKEN</b> and <b>WHATSAPP_PHONE_NUMBER_ID</b>.</li>
+<li>Create and get Meta approval for a WhatsApp template with three body variables in the order shown above.</li>
+<li>Deploy the Firebase Functions after enabling the required billing plan for Cloud Functions.</li>
+</ol>
+<p><a href="https://console.firebase.google.com/project/goldbizna/functions/secrets" target="_blank" rel="noopener">Open Firebase Secret Manager ↗</a></p>
+<p><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/overview" target="_blank" rel="noopener">WhatsApp Business Platform documentation ↗</a> · <a href="https://help.africastalking.com/en/articles/2258472-how-do-i-start-sending-messages" target="_blank" rel="noopener">Africa's Talking SMS setup ↗</a></p>
+</section>
+<section class="panel">
+<h2>Recent message activity</h2><p class="hint">Latest 100 automatic message attempts.</p>
+<button class="btn secondary" id="refreshLogs">Refresh activity</button>
+<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Time</th><th>Customer</th><th>Event</th><th>Channels</th><th>Status</th></tr></thead><tbody id="logs"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
+</section>
+</main>
+<script type="module">
+import {app} from "./firebase.js";
+import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
+const functions=getFunctions(app,"us-central1");
+const call=(name,data={})=>httpsCallable(functions,name)(data);
+const $=id=>document.getElementById(id);
+const events=["sale","saving","withdrawal","debt","debtPayment"];
+function status(message,kind=""){const el=$("status");el.textContent=message;el.className="status"+(kind?" "+kind:"");}
+function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function loadSettings(){
+ const result=await call("getCustomerMessagingSettings");
+ const x=result.data||{};
+ $("automaticEnabled").checked=x.automaticEnabled===true;
+ $("smsEnabled").checked=x.smsEnabled===true;
+ $("whatsappEnabled").checked=x.whatsappEnabled===true;
+ $("businessName").value=x.businessName||"MABROUK TRADER'S";
+ $("smsSenderId").value=x.smsSenderId||"";
+ $("whatsappTemplateName").value=x.whatsappTemplateName||"";
+ $("whatsappLanguage").value=x.whatsappLanguage||"en";
+ for(const event of events)$("event-"+event).checked=x.events?.[event]===true;
+}
+async function saveSettings(){
+ const payload={
+  automaticEnabled:$("automaticEnabled").checked,
+  smsEnabled:$("smsEnabled").checked,
+  whatsappEnabled:$("whatsappEnabled").checked,
+  businessName:$("businessName").value.trim(),
+  smsSenderId:$("smsSenderId").value.trim(),
+  whatsappTemplateName:$("whatsappTemplateName").value.trim(),
+  whatsappLanguage:$("whatsappLanguage").value.trim()||"en",
+  events:Object.fromEntries(events.map(event=>[event,$("event-"+event).checked]))
+ };
+ $("saveSettings").disabled=true;
+ try{await call("saveCustomerMessagingSettings",payload);status("Messaging settings saved. Automatic sending remains dependent on deployed functions, provider credentials and customer consent.","good");}
+ catch(e){status("Could not save settings: "+(e.message||e.code||"Unknown error"),"bad");}
+ finally{$("saveSettings").disabled=false;}
+}
+async function loadLogs(){
+ $("logs").innerHTML="<tr><td colspan='5'>Loading…</td></tr>";
+ try{
+  const result=await call("listCustomerMessageLogs");
+  const rows=result.data?.messages||[];
+  $("logs").innerHTML=rows.length?rows.map(x=>"<tr><td>"+(x.createdAt?new Date(x.createdAt).toLocaleString():"—")+"</td><td>"+esc(x.customerName)+"<br><small>"+esc(x.phone)+"</small></td><td>"+esc(x.eventType)+"</td><td>"+esc((x.channels||[]).join(", "))+"</td><td><span class='pill "+esc(x.status)+"'>"+esc(x.status)+"</span></td></tr>").join(""):"<tr><td colspan='5'>No automatic messages recorded yet.</td></tr>";
+ }catch(e){$("logs").innerHTML="<tr><td colspan='5'>Could not load logs: "+esc(e.message||e.code)+"</td></tr>";}
+}
+$("saveSettings").onclick=saveSettings;
+$("refreshLogs").onclick=loadLogs;
+try{await loadSettings();await loadLogs();status("Owner access verified. Configure providers and customer consent before enabling automatic delivery.","good");}
+catch(e){status("Messaging Centre could not connect: "+(e.message||e.code||"Check that the Firebase Functions are deployed and you are signed in as the platform owner."),"bad");}
+</script>
+<script src="app-nav.js" defer></script>
+<script src="./controllers/health-watchdog.js" defer></script>
+</body></html>

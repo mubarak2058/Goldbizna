@@ -7,6 +7,7 @@ on:
     paths:
       - "functions/**"
       - "firebase.json"
+      - "firestore.rules"
       - ".github/workflows/deploy-functions.yml"
   workflow_dispatch:
 
@@ -31,4 +32,4 @@ jobs:
         run: npm install --global firebase-tools
 
       - name: Deploy Firebase Functions
-        run: firebase deploy --only functions --project goldbizna
+        run: firebase deploy --only functions,firestore:rules --project goldbizna

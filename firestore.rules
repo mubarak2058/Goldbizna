@@ -9,6 +9,10 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == "nJWEZWpWwNSeGyTUymh1e2uyhes1";
     }
 
+    function membershipPath(companyId) {
+      return /databases/$(database)/documents/companyMemberships/$(request.auth.uid + "_" + companyId);
+    }
+
     function activeCompany(companyId) {
       return exists(/databases/$(database)/documents/companies/$(companyId))
         && get(/databases/$(database)/documents/companies/$(companyId)).data.status == "active";
@@ -16,26 +20,45 @@ service cloud.firestore {
 
     function activeMember(companyId) {
       return signedIn()
-        && exists(/databases/$(database)/documents/companyMemberships/$(request.auth.uid + "_" + companyId))
-        && get(/databases/$(database)/documents/companyMemberships/$(request.auth.uid + "_" + companyId)).data.status == "active";
+        && exists(membershipPath(companyId))
+        && get(membershipPath(companyId)).data.status == "active";
+    }
+
+    function hasModulePermission(companyId, moduleName, actionName) {
+      return platformOwner() || (
+        activeMember(companyId)
+        && get(membershipPath(companyId)).data.permissions[moduleName][actionName] == true
+      );
+    }
+
+    function moduleForCollection(collectionName) {
+      return collectionName in ["inventory", "products", "stockMovements", "suppliers"]
+        ? "inventory"
+        : collectionName in ["customers"]
+          ? "customers"
+          : collectionName in ["sales", "expenses", "cashups", "shifts"]
+            ? "sales"
+            : "pos";
     }
 
     function companyManager(companyId) {
       return platformOwner() || (
         activeMember(companyId)
-        && get(/databases/$(database)/documents/companyMemberships/$(request.auth.uid + "_" + companyId)).data.role in ["company_admin", "manager"]
+        && get(membershipPath(companyId)).data.role in ["company_admin", "manager"]
       );
     }
 
-    // TEMPORARY LEGACY ACCESS: retained to avoid breaking the existing POS
-    // while its inventory client is migrated to companies/{companyId}/inventory.
-    // This public rule is a known security exposure and must be removed after migration.
+    // LEGACY SINGLE-COMPANY DATA:
+    // These root collections are still used by the existing MABROUK POS pages.
+    // They remain authenticated-user accessible during migration so current
+    // sales and inventory workflows are not unexpectedly locked out.
+    // Do not put confidential multi-company data in these root collections.
+    // They must be migrated to companies/{companyId}/... before this exception
+    // can safely be removed.
     match /inventory/{productId} {
       allow read, create, update, delete: if signedIn();
     }
 
-    // Legacy single-company collections used by MABROUK TRADER'S POS Pro.
-    // Access requires a Firebase-authenticated user; never make business records public.
     match /sales/{saleId} {
       allow read, create, update, delete: if signedIn();
     }
@@ -69,20 +92,34 @@ service cloud.firestore {
       allow create, update, delete: if platformOwner();
 
       match /branches/{branchId} {
-        allow read: if platformOwner() || (activeCompany(companyId) && activeMember(companyId));
+        allow read: if platformOwner() || (activeCompany(companyId) && activeMember(companyId)
+          && get(membershipPath(companyId)).data.permissions.settings.view == true);
         allow create, update, delete: if false; // Use validated callable functions.
       }
 
       match /sellerPaymentSettings/{sellerUid} {
-        allow read: if platformOwner() || (activeCompany(companyId) && activeMember(companyId) && request.auth.uid == sellerUid);
+        allow read: if platformOwner() || (activeCompany(companyId) && activeMember(companyId)
+          && request.auth.uid == sellerUid
+          && get(membershipPath(companyId)).data.permissions.payments.view == true);
         allow write: if false; // Only setSellerPaymentOptions may change seller settings.
       }
 
-      // Tenant data is readable/writable only by active members of this company.
-      // Writes to membership and payment-control records are server-only.
       match /{collectionName}/{documentId} {
-        allow read, write: if activeCompany(companyId) && activeMember(companyId)
-          && collectionName in ["inventory", "sales", "customers", "products", "stockMovements", "shifts", "cashups", "expenses", "suppliers"];
+        allow read: if platformOwner() || (activeCompany(companyId)
+          && hasModulePermission(companyId, moduleForCollection(collectionName), "view")
+          && collectionName in ["inventory", "sales", "customers", "products", "stockMovements", "shifts", "cashups", "expenses", "suppliers"]);
+
+        allow create: if platformOwner() || (activeCompany(companyId)
+          && hasModulePermission(companyId, moduleForCollection(collectionName), "add")
+          && collectionName in ["inventory", "sales", "customers", "products", "stockMovements", "shifts", "cashups", "expenses", "suppliers"]);
+
+        allow update: if platformOwner() || (activeCompany(companyId)
+          && hasModulePermission(companyId, moduleForCollection(collectionName), "edit")
+          && collectionName in ["inventory", "sales", "customers", "products", "stockMovements", "shifts", "cashups", "expenses", "suppliers"]);
+
+        allow delete: if platformOwner() || (activeCompany(companyId)
+          && hasModulePermission(companyId, moduleForCollection(collectionName), "delete")
+          && collectionName in ["inventory", "sales", "customers", "products", "stockMovements", "shifts", "cashups", "expenses", "suppliers"]);
       }
     }
 

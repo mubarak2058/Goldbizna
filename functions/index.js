@@ -280,7 +280,12 @@ export const updateCompanyMembership = onCall(async (request) => {
       throw new HttpsError("failed-precondition", "You cannot change your own membership from this screen.");
     }
     const update = { role, status, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorUid };
-    if (permissions !== undefined) update.permissions = cleanPermissions;
+    if (permissions !== undefined) {
+      update.permissions = cleanPermissions;
+    } else if (role !== targetSnap.data().role) {
+      // A role change must not leave the previous role's broader permissions behind.
+      update.permissions = defaultModulePermissions(role);
+    }
     tx.update(targetRef, update);
     tx.create(db.collection("platformAuditLogs").doc(), {
       action: "membership.updated",
@@ -437,8 +442,15 @@ export const createCompanyInvitation = onCall(async (request) => {
   const company = await db.collection("companies").doc(companyId).get();
   if (!company.exists) throw new HttpsError("not-found", "Company not found.");
   const found = await db.collection("companyMemberships").where("companyId", "==", companyId).where("email", "==", email).limit(1).get();
-  if (!found.empty && ["active", "invitation_pending"].includes(found.docs[0].data().status)) {
-    throw new HttpsError("already-exists", "This email already has an active membership or pending invitation.");
+  if (!found.empty) {
+    const existingMembership = found.docs[0].data();
+    // createCompany creates a placeholder pending company-admin membership.
+    // Allow that placeholder (which has no uid yet) to be completed by this
+    // invitation flow, while still blocking duplicate active or provisioned invites.
+    if (existingMembership.status === "active" ||
+        (existingMembership.status === "invitation_pending" && existingMembership.uid)) {
+      throw new HttpsError("already-exists", "This email already has an active membership or pending invitation.");
+    }
   }
 
   // Provision the Firebase Authentication identity on the trusted server.

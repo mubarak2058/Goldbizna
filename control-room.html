@@ -114,7 +114,8 @@
    </div>
    <div class="formactions"><button class="btn gold" id="addUserBtn" type="submit">Add user / create invitation</button><button class="btn" type="reset">Clear</button></div>
   </form>
-  <div class="muted" style="margin-top:9px">Creates a pending invitation for the selected company and role. The user must sign in using this email and complete the invitation acceptance flow. This does not create a password or send an email automatically.</div>
+  <div class="muted" style="margin-top:9px">Creates a Firebase Authentication account when needed and a pending company invitation. Share the private password-setup and email-verification links below directly with the invited person. Email delivery is not configured automatically. Never share an owner's password.</div>
+  <div id="userInviteLinks" class="notice hidden" style="margin-top:12px;overflow-wrap:anywhere"><strong>Private staff setup links</strong><div id="userInviteLinkItems"></div><div class="muted" style="margin-top:8px">Send these links only to the invited email owner. They must set a password, verify the email, sign in, then accept the company invitation. Treat these links like temporary credentials.</div></div>
  </div>
  <div class="user-tools"><input id="userSearch" type="search" placeholder="Search email, user ID or company ID…"><select id="userFilter"><option value="all">All membership statuses</option><option value="active">Active</option><option value="invitation_pending">Invitation pending</option><option value="suspended">Suspended</option></select></div>
  <div class="muted" id="userCount" style="margin-bottom:9px">User directory</div>
@@ -322,6 +323,22 @@ $("roomForm").addEventListener("submit",async event=>{
  finally{busy=false;$("createRoomBtn").disabled=false;$("createRoomBtn").textContent="Create room";}
 });
 function formatAuditDate(value){if(!value)return "Time unavailable";const d=new Date(value);return Number.isNaN(d.getTime())?"Time unavailable":d.toLocaleString();}
+function showControlRoomInviteLinks(data){
+ const panel=$("userInviteLinks"),items=$("userInviteLinkItems");
+ if(!panel||!items)return;
+ items.replaceChildren();
+ const links=[["Set or reset password",data.passwordSetupLink],["Verify email address",data.emailVerificationLink]].filter(x=>x[1]);
+ if(!links.length){panel.classList.add("hidden");return;}
+ for(const [label,url] of links){
+  const row=document.createElement("div");row.style.marginTop="10px";
+  const title=document.createElement("strong");title.textContent=label;
+  const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open secure link";link.style.cssText="display:block;margin:6px 0;color:#f2d58e;overflow-wrap:anywhere";
+  const copy=document.createElement("button");copy.className="btn";copy.type="button";copy.textContent="Copy link";
+  copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);message(label+" copied. Share it privately with the invited person.","good");}catch(_){message("Copy is unavailable. Open the link and copy it from the address bar.","bad");}};
+  row.append(title,link,copy);items.append(row);
+ }
+ panel.classList.remove("hidden");
+}
 function renderNewUserCompanyOptions(){
  const select=$("newUserCompany");if(!select)return;
  const current=select.value;select.replaceChildren();
@@ -336,7 +353,8 @@ $("addUserForm").addEventListener("submit",async event=>{
  busy=true;$("addUserBtn").disabled=true;$("addUserBtn").textContent="Adding user…";
  try{
   const result=await withTimeout(httpsCallable(functions,"createCompanyInvitation")(payload),15000,"Adding user timed out.");
-  message("User invitation created for "+result.data.email+". Status: pending. Ask them to sign in with that verified email and accept the company invitation.","good");
+  showControlRoomInviteLinks(result.data||{});
+  message("Firebase account and pending invitation created for "+result.data.email+". Share the private setup links shown below with that person.","good");
   $("addUserForm").reset();renderNewUserCompanyOptions();await loadUsers();await loadAuditLogs();
  }catch(error){message("Could not add user: "+(error.message||error.code||"Check the company and email."),"bad");}
  finally{busy=false;$("addUserBtn").disabled=false;$("addUserBtn").textContent="Add user / create invitation";}

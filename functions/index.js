@@ -56,7 +56,7 @@ export const createCompany = onCall(async (request) => {
       status: "pending",
       plan: "free",
       subscription: { plan: "free", status: "trial", billingCycle: "none", renewalAt: null },
-      branding: { mode: "company", displayName: name, logoUrl: "", primaryColor: "#087a0b" },
+      branding: { mode: "company", displayName: name, logoUrl: "", primaryColor: "#c90024", secondaryColor: "#ffffff" },
       dataModelVersion: 1,
       dataMode: "tenant_scoped",
       createdAt: FieldValue.serverTimestamp(),

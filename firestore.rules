@@ -24,10 +24,22 @@ service cloud.firestore {
         && get(membershipPath(companyId)).data.status == "active";
     }
 
+    function roleDefaultPermission(role, actionName) {
+      return actionName == "view"
+        || (actionName == "add" && role in ["company_admin", "manager", "staff"])
+        || (actionName == "edit" && role in ["company_admin", "manager"])
+        || (actionName == "delete" && role == "company_admin");
+    }
+
     function hasModulePermission(companyId, moduleName, actionName) {
+      let membership = get(membershipPath(companyId)).data;
       return platformOwner() || (
         activeMember(companyId)
-        && get(membershipPath(companyId)).data.permissions[moduleName][actionName] == true
+        && (
+          ("permissions" in membership)
+            ? membership.permissions[moduleName][actionName] == true
+            : roleDefaultPermission(membership.role, actionName)
+        )
       );
     }
 
@@ -92,15 +104,15 @@ service cloud.firestore {
       allow create, update, delete: if platformOwner();
 
       match /branches/{branchId} {
-        allow read: if platformOwner() || (activeCompany(companyId) && activeMember(companyId)
-          && get(membershipPath(companyId)).data.permissions.settings.view == true);
+        allow read: if platformOwner() || (activeCompany(companyId)
+          && hasModulePermission(companyId, "settings", "view"));
         allow create, update, delete: if false; // Use validated callable functions.
       }
 
       match /sellerPaymentSettings/{sellerUid} {
-        allow read: if platformOwner() || (activeCompany(companyId) && activeMember(companyId)
-          && request.auth.uid == sellerUid
-          && get(membershipPath(companyId)).data.permissions.payments.view == true);
+        allow read: if platformOwner() || (activeCompany(companyId)
+          && activeMember(companyId) && request.auth.uid == sellerUid
+          && hasModulePermission(companyId, "payments", "view"));
         allow write: if false; // Only setSellerPaymentOptions may change seller settings.
       }
 

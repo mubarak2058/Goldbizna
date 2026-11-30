@@ -29,6 +29,12 @@ jobs:
       - name: Validate Cloud Functions JavaScript syntax
         run: node --check functions/index.js
 
+      - name: Validate Firebase service-account secret
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA }}
+        run: |
+          node -e 'const raw = process.env.FIREBASE_SERVICE_ACCOUNT; if (!raw) { console.error("Missing GitHub Actions secret FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA."); process.exit(1); } let key; try { key = JSON.parse(raw); } catch (_) { console.error("FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA must contain the full service-account JSON text, not a ZIP, downloaded file bytes, or a partial key."); process.exit(1); } if (!key.project_id || !key.client_email || !key.private_key) { console.error("The service-account JSON is missing project_id, client_email, or private_key."); process.exit(1); } if (key.project_id !== "goldbizna") { console.error("The service-account key belongs to project " + key.project_id + ", not goldbizna."); process.exit(1); } console.log("Service-account JSON format and project ID verified.");'
+
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:

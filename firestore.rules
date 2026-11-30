@@ -32,13 +32,12 @@ service cloud.firestore {
     }
 
     function hasModulePermission(companyId, moduleName, actionName) {
-      let membership = get(membershipPath(companyId)).data;
       return platformOwner() || (
         activeMember(companyId)
         && (
-          ("permissions" in membership)
-            ? membership.permissions[moduleName][actionName] == true
-            : roleDefaultPermission(membership.role, actionName)
+          ("permissions" in get(membershipPath(companyId)).data)
+            ? get(membershipPath(companyId)).data.permissions[moduleName][actionName] == true
+            : roleDefaultPermission(get(membershipPath(companyId)).data.role, actionName)
         )
       );
     }

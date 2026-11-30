@@ -220,6 +220,7 @@ export const listPlatformUsers = onCall(async (request) => {
         email: cleanText(data.email, 160),
         role: cleanText(data.role, 40),
         status: cleanText(data.status, 40),
+        permissions: data.permissions && typeof data.permissions === "object" ? data.permissions : {},
         createdAt,
         _sortTime: createdAt ? Date.parse(createdAt) : 0
       };
@@ -244,10 +245,22 @@ export const updateCompanyMembership = onCall(async (request) => {
   const membershipId = cleanText(request.data?.membershipId, 180);
   const role = cleanText(request.data?.role, 40);
   const status = cleanText(request.data?.status, 40);
+  const permissions = request.data?.permissions;
   const allowedRoles = ["company_admin", "manager", "staff", "viewer"];
   const allowedStatuses = ["active", "suspended", "cancelled", "invitation_pending"];
   if (!companyId || !membershipId || !allowedRoles.includes(role) || !allowedStatuses.includes(status)) {
     throw new HttpsError("invalid-argument", "Company, membership, role and status are required.");
+  }
+  const allowedModules = ["dashboard","pos","inventory","customers","sales","reports","savings","payments","discounts","refunds","userManagement","settings","backup"];
+  const cleanPermissions = {};
+  if (permissions !== undefined) {
+    if (!permissions || typeof permissions !== "object" || Array.isArray(permissions)) throw new HttpsError("invalid-argument", "Permissions must be a module permission map.");
+    for (const moduleName of allowedModules) {
+      const rights = permissions[moduleName] || {};
+      if (!rights || typeof rights !== "object" || Array.isArray(rights) || ["view","add","edit","delete"].some(key => rights[key] !== undefined && typeof rights[key] !== "boolean")) throw new HttpsError("invalid-argument", "Invalid permission settings for " + moduleName + ".");
+      cleanPermissions[moduleName] = { view: rights.view === true, add: rights.add === true, edit: rights.edit === true, delete: rights.delete === true };
+      if (!cleanPermissions[moduleName].view) cleanPermissions[moduleName] = { view:false, add:false, edit:false, delete:false };
+    }
   }
   const actorUid = request.auth.uid;
   const actorRef = db.collection("companyMemberships").doc(actorUid + "_" + companyId);
@@ -265,12 +278,9 @@ export const updateCompanyMembership = onCall(async (request) => {
     if (targetSnap.id === actorRef.id) {
       throw new HttpsError("failed-precondition", "You cannot change your own membership from this screen.");
     }
-    tx.update(targetRef, {
-      role,
-      status,
-      updatedAt: FieldValue.serverTimestamp(),
-      updatedBy: actorUid
-    });
+    const update = { role, status, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorUid };
+    if (permissions !== undefined) update.permissions = cleanPermissions;
+    tx.update(targetRef, update);
     tx.create(db.collection("platformAuditLogs").doc(), {
       action: "membership.updated",
       companyId,
@@ -409,6 +419,12 @@ export const updateCompanyRoom = onCall(async (request) => {
 });
 
 // Adds a pending company membership from the platform owner control room.
+function defaultModulePermissions(role) {
+  const modules = ["dashboard","pos","inventory","customers","sales","reports","savings","payments","discounts","refunds","userManagement","settings","backup"];
+  const rights = { company_admin:["view","add","edit","delete"], manager:["view","add","edit"], staff:["view","add"], viewer:["view"] }[role] || ["view"];
+  return Object.fromEntries(modules.map(name => [name, Object.fromEntries(["view","add","edit","delete"].map(action => [action, rights.includes(action)]))]));
+}
+
 export const createCompanyInvitation = onCall(async (request) => {
   requirePlatformOwner(request);
   const companyId = cleanText(request.data?.companyId, 128);
@@ -466,6 +482,7 @@ export const createCompanyInvitation = onCall(async (request) => {
   await ref.set({
     companyId, companyName: cleanText(company.data().name, 80), email,
     uid: authUser.uid, role, status: "invitation_pending",
+    permissions: defaultModulePermissions(role),
     createdAt: FieldValue.serverTimestamp(), invitedBy: request.auth.uid,
     updatedAt: FieldValue.serverTimestamp()
   });

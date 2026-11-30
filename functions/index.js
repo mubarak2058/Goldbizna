@@ -333,7 +333,11 @@ export const acceptCompanyInvitation = onCall(async (request) => {
     if (memberSnap.exists && memberSnap.data().status === "active") return;
     tx.set(membershipRef, {
       uid, companyId, email, role: inviteSnap.data().role || "company_admin",
-      status: "active", acceptedAt: FieldValue.serverTimestamp()
+      // Preserve the exact permissions approved by the platform owner.
+      // Without this field, permission-aware Firestore rules deny all module access.
+      permissions: inviteSnap.data().permissions || defaultModulePermissions(inviteSnap.data().role || "company_admin"),
+      status: "active", acceptedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
     });
     tx.update(invitationRef, { status: "accepted", acceptedBy: uid, acceptedAt: FieldValue.serverTimestamp() });
     tx.create(db.collection("platformAuditLogs").doc(), {

@@ -1,4 +1,5 @@
 // Redeploy trigger: keep the callable multi-company backend in sync with the Control Room.
+// Staff invitation flow is deployed with the Control Room setup-link improvements.
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { defineSecret } from "firebase-functions/params";

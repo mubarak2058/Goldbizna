@@ -1,4 +1,4 @@
-name: Deploy Firebase Cloud Functions
+name: Deploy Firebase Backend
 
 on:
   workflow_dispatch:
@@ -8,6 +8,7 @@ on:
     paths:
       - "functions/**"
       - "firebase.json"
+      - "firestore.rules"
       - ".github/workflows/deploy-firebase-functions.yml"
 
 permissions:
@@ -40,5 +41,5 @@ jobs:
         working-directory: functions
         run: npm install --omit=dev
 
-      - name: Deploy Cloud Functions only
-        run: firebase deploy --only functions --project goldbizna --non-interactive
+      - name: Deploy Cloud Functions and Firestore security rules
+        run: firebase deploy --only functions,firestore:rules --project goldbizna --non-interactive

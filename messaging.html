@@ -146,8 +146,6 @@ if(settingsResult.status==="fulfilled"){
 }else{
  status(explainError(settingsResult.reason,"Loading messaging settings"),"bad");
 }
-$("saveSettings").onclick=saveSettings;
-$("refreshLogs").onclick=loadLogs;
 try{await loadSettings();await loadLogs();status("Owner access verified. Configure providers and customer consent before enabling automatic delivery.","good");}
 catch(e){status("Messaging Centre could not connect: "+(e.message||e.code||"Check that the Firebase Functions are deployed and you are signed in as the platform owner."),"bad");}
 </script>

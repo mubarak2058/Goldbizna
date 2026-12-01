@@ -85,7 +85,7 @@ const events=["sale","saving","withdrawal","debt","debtPayment"];
 function status(message,kind=""){const el=$("status");el.textContent=message;el.className="status"+(kind?" "+kind:"");}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function explainError(error, action){
- const code=String(error?.code||"").replace(/^functions\\//,"");
+ const code=String(error?.code||"").replace("functions/","");
  const message=String(error?.message||"No additional details were returned.");
  if(code==="internal"||code==="unavailable"||code==="not-found"){
   return action+" failed ("+(code||"server error")+"). The Firebase messaging function may be missing, not deployed, or failing on the server. Check the Deploy Firebase Backend workflow and the function logs. "+message;

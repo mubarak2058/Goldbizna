@@ -84,6 +84,17 @@ const $=id=>document.getElementById(id);
 const events=["sale","saving","withdrawal","debt","debtPayment"];
 function status(message,kind=""){const el=$("status");el.textContent=message;el.className="status"+(kind?" "+kind:"");}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function explainError(error, action){
+ const code=String(error?.code||"").replace(/^functions\\//,"");
+ const message=String(error?.message||"No additional details were returned.");
+ if(code==="internal"||code==="unavailable"||code==="not-found"){
+  return action+" failed ("+(code||"server error")+"). The Firebase messaging function may be missing, not deployed, or failing on the server. Check the Deploy Firebase Backend workflow and the function logs. "+message;
+ }
+ if(code==="permission-denied"||code==="unauthenticated"){
+  return action+" blocked ("+code+"). Sign in with the platform-owner account and try again. "+message;
+ }
+ return action+" failed"+(code?" ("+code+")":"")+": "+message;
+}
 async function loadSettings(){
  const result=await call("getCustomerMessagingSettings");
  const x=result.data||{};
@@ -110,17 +121,30 @@ async function saveSettings(){
   events:Object.fromEntries(events.map(event=>[event,$("event-"+event).checked]))
  };
  $("saveSettings").disabled=true;
- try{await call("saveCustomerMessagingSettings",payload);status("Messaging settings saved. Automatic sending remains dependent on deployed functions, provider credentials and customer consent.","good");}
- catch(e){status("Could not save settings: "+(e.message||e.code||"Unknown error"),"bad");}
- finally{$("saveSettings").disabled=false;}
+ try{
+  await call("saveCustomerMessagingSettings",payload);
+  status("Messaging settings saved. Automatic sending remains dependent on deployed functions, provider credentials and customer consent.","good");
+ }catch(e){
+  status(explainError(e,"Saving messaging settings"),"bad");
+ }finally{$("saveSettings").disabled=false;}
 }
 async function loadLogs(){
- $("logs").innerHTML="<tr><td colspan='5'>Loading…</td></tr>";
+ $("logs").innerHTML="<tr><td colspan='5'>Loading activity…</td></tr>";
  try{
   const result=await call("listCustomerMessageLogs");
   const rows=result.data?.messages||[];
   $("logs").innerHTML=rows.length?rows.map(x=>"<tr><td>"+(x.createdAt?new Date(x.createdAt).toLocaleString():"—")+"</td><td>"+esc(x.customerName)+"<br><small>"+esc(x.phone)+"</small></td><td>"+esc(x.eventType)+"</td><td>"+esc((x.channels||[]).join(", "))+"</td><td><span class='pill "+esc(x.status)+"'>"+esc(x.status)+"</span></td></tr>").join(""):"<tr><td colspan='5'>No automatic messages recorded yet.</td></tr>";
- }catch(e){$("logs").innerHTML="<tr><td colspan='5'>Could not load logs: "+esc(e.message||e.code)+"</td></tr>";}
+ }catch(e){
+  $("logs").innerHTML="<tr><td colspan='5'>"+esc(explainError(e,"Loading message activity"))+"</td></tr>";
+ }
+}
+$("saveSettings").onclick=saveSettings;
+$("refreshLogs").onclick=loadLogs;
+const [settingsResult]=await Promise.allSettled([loadSettings(),loadLogs()]);
+if(settingsResult.status==="fulfilled"){
+ status("Owner access verified. Configure providers and customer consent before enabling automatic delivery.","good");
+}else{
+ status(explainError(settingsResult.reason,"Loading messaging settings"),"bad");
 }
 $("saveSettings").onclick=saveSettings;
 $("refreshLogs").onclick=loadLogs;

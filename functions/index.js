@@ -997,12 +997,12 @@ const MESSAGE_EVENTS = {
 };
 
 function normalizeKenyanPhone(value) {
-  let phone = String(value || "").replace(/[\\s().-]/g, "");
+  let phone = String(value || "").replace(/[\s().-]/g, "");
   if (phone.startsWith("00")) phone = "+" + phone.slice(2);
-  if (/^0[17]\\d{8}$/.test(phone)) phone = "+254" + phone.slice(1);
-  else if (/^254[17]\\d{8}$/.test(phone)) phone = "+" + phone;
-  else if (/^[17]\\d{8}$/.test(phone)) phone = "+254" + phone;
-  return /^\\+254[17]\\d{8}$/.test(phone) ? phone : "";
+  if (/^0[17]\d{8}$/.test(phone)) phone = "+254" + phone.slice(1);
+  else if (/^254[17]\d{8}$/.test(phone)) phone = "+" + phone;
+  else if (/^[17]\d{8}$/.test(phone)) phone = "+254" + phone;
+  return /^\+254[17]\d{8}$/.test(phone) ? phone : "";
 }
 
 function moneyKES(value) {
@@ -1060,7 +1060,7 @@ async function sendWhatsAppTemplate(phone, { customerName, eventLabel, amount },
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify({
       messaging_product: "whatsapp",
-      to: phone.replace(/^\\+/, ""),
+      to: phone.replace(/^\+/, ""),
       type: "template",
       template: {
         name: settings.whatsappTemplateName,

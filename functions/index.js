@@ -8,6 +8,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { randomBytes, createHash } from "node:crypto";
 import { Timestamp } from "firebase-admin/firestore";
+import { normalizeKenyanPhone } from "./lib/phone.js";
 
 initializeApp();
 const db = getFirestore();
@@ -996,15 +997,6 @@ const MESSAGE_EVENTS = {
   debtPayment: "Debt payment confirmation"
 };
 
-function normalizeKenyanPhone(value) {
-  let phone = String(value || "").replace(/[\\s().-]/g, "");
-  if (phone.startsWith("00")) phone = "+" + phone.slice(2);
-  if (/^0[17]\\d{8}$/.test(phone)) phone = "+254" + phone.slice(1);
-  else if (/^254[17]\\d{8}$/.test(phone)) phone = "+" + phone;
-  else if (/^[17]\\d{8}$/.test(phone)) phone = "+254" + phone;
-  return /^\\+254[17]\\d{8}$/.test(phone) ? phone : "";
-}
-
 function moneyKES(value) {
   return "KSh " + Number(value || 0).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -1060,7 +1052,7 @@ async function sendWhatsAppTemplate(phone, { customerName, eventLabel, amount },
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     body: JSON.stringify({
       messaging_product: "whatsapp",
-      to: phone.replace(/^\\+/, ""),
+      to: phone.replace(/^\+/, ""),
       type: "template",
       template: {
         name: settings.whatsappTemplateName,

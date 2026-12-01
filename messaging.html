@@ -45,7 +45,7 @@ main{max-width:1150px;margin:auto;padding:20px 14px 45px}h1{font-size:28px;margi
 <div class="field"><label for="whatsappApiVersion">Meta Graph API version</label><input id="whatsappApiVersion" maxlength="20" value="v26.0" placeholder="v26.0"></div>
 </div>
 <p class="hint">The WhatsApp template must be approved by Meta and contain exactly three body placeholders in this order: customer name, event description, amount.</p>
-<button class="btn" id="saveSettings">Save messaging settings</button>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="saveSettings" type="button" disabled>Save messaging settings</button><button class="btn secondary" id="refreshSettings" type="button">Reload saved settings</button></div>
 </section>
 <section class="panel">
 <h2>Which events send messages?</h2><p class="hint">Only new events after activation are processed. Old sales, savings and debt records are not bulk messaged.</p>
@@ -82,6 +82,7 @@ const functions=getFunctions(app,"us-central1");
 const call=(name,data={})=>httpsCallable(functions,name)(data);
 const $=id=>document.getElementById(id);
 const events=["sale","saving","withdrawal","debt","debtPayment"];
+let settingsLoaded=false;
 function status(message,kind=""){const el=$("status");el.textContent=message;el.className="status"+(kind?" "+kind:"");}
 function esc(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function explainError(error, action){
@@ -107,8 +108,11 @@ async function loadSettings(){
  $("whatsappLanguage").value=x.whatsappLanguage||"en";
  $("whatsappApiVersion").value=x.whatsappApiVersion||"v26.0";
  for(const event of events)$("event-"+event).checked=x.events?.[event]===true;
+ settingsLoaded=true;
+ $("saveSettings").disabled=false;
 }
 async function saveSettings(){
+ if(!settingsLoaded){status("Saved settings have not loaded yet. Reload settings before saving so existing choices are not overwritten.","bad");return;}
  const payload={
   automaticEnabled:$("automaticEnabled").checked,
   smsEnabled:$("smsEnabled").checked,
@@ -126,7 +130,7 @@ async function saveSettings(){
   status("Messaging settings saved. Automatic sending remains dependent on deployed functions, provider credentials and customer consent.","good");
  }catch(e){
   status(explainError(e,"Saving messaging settings"),"bad");
- }finally{$("saveSettings").disabled=false;}
+ }finally{$("saveSettings").disabled=!settingsLoaded;}
 }
 async function loadLogs(){
  $("logs").innerHTML="<tr><td colspan='5'>Loading activity…</td></tr>";
@@ -139,6 +143,7 @@ async function loadLogs(){
  }
 }
 $("saveSettings").onclick=saveSettings;
+$("refreshSettings").onclick=async()=>{ $("refreshSettings").disabled=true; try{await loadSettings();status("Saved messaging settings loaded. You can now safely make changes.","good");}catch(e){status(explainError(e,"Reloading messaging settings"),"bad");}finally{$("refreshSettings").disabled=false;} };
 $("refreshLogs").onclick=loadLogs;
 const [settingsResult]=await Promise.allSettled([loadSettings(),loadLogs()]);
 if(settingsResult.status==="fulfilled"){
@@ -146,8 +151,7 @@ if(settingsResult.status==="fulfilled"){
 }else{
  status(explainError(settingsResult.reason,"Loading messaging settings"),"bad");
 }
-try{await loadSettings();await loadLogs();status("Owner access verified. Configure providers and customer consent before enabling automatic delivery.","good");}
-catch(e){status("Messaging Centre could not connect: "+(e.message||e.code||"Check that the Firebase Functions are deployed and you are signed in as the platform owner."),"bad");}
+
 </script>
 <script src="app-nav.js" defer></script>
 <script src="./controllers/health-watchdog.js" defer></script>

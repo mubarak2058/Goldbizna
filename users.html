@@ -125,13 +125,40 @@ function render(){
 }
 async function loadAll(){
  if(!ownerReady)return;
- $("refreshBtn").disabled=true;$("users").textContent="Loading secure staff directory…";
- try{
-  const [co,us]=await Promise.all([timeout(call("listCompanies")({})),timeout(call("listPlatformUsers")({}))]);
-  companies=co.data?.companies||[];memberships=us.data?.users||[];
-  fillCompanies();render();say("Staff directory connected. Existing company and sales data have not been changed.","good");
- }catch(e){say("Could not load staff directory: "+(e.message||e.code||"Backend unavailable. Check Firebase Functions deployment."),"bad");$("users").textContent="Staff directory unavailable. Check that the secure Firebase Functions are deployed.";}
- finally{$("refreshBtn").disabled=!ownerReady;}
+ $("refreshBtn").disabled=true;
+ $("users").textContent="Loading secure staff directory…";
+ $("resultCount").textContent="Checking company and membership services…";
+ const [companyResult,staffResult]=await Promise.allSettled([
+  timeout(call("listCompanies")({})),
+  timeout(call("listPlatformUsers")({}))
+ ]);
+ const problems=[];
+ if(companyResult.status==="fulfilled"){
+  companies=Array.isArray(companyResult.value.data?.companies)?companyResult.value.data.companies:[];
+  fillCompanies();
+ }else{
+  const e=companyResult.reason||{};
+  problems.push("Companies: "+(e.code||"unavailable")+" — "+(e.message||"Could not load companies."));
+  $("companyCount").textContent="—";
+  $("company").replaceChildren();
+  const option=document.createElement("option");option.value="";option.textContent="Company list unavailable — refresh to retry";$("company").append(option);
+ }
+ if(staffResult.status==="fulfilled"){
+  memberships=Array.isArray(staffResult.value.data?.users)?staffResult.value.data.users:[];
+  render();
+ }else{
+  const e=staffResult.reason||{};
+  problems.push("Staff directory: "+(e.code||"unavailable")+" — "+(e.message||"Could not load staff memberships."));
+  $("totalCount").textContent="—";$("activeCount").textContent="—";$("pendingCount").textContent="—";
+  $("resultCount").textContent="Staff directory could not be loaded. Your company list and existing records are not changed.";
+  $("users").textContent="Staff directory unavailable. Use Refresh directory to retry; ask the Firebase administrator to inspect the listPlatformUsers function logs if this continues.";
+ }
+ if(problems.length){
+  say(problems.join(" | ")+" The two services are checked independently so a staff-directory error will not hide successfully loaded companies.","bad");
+ }else{
+  say("Companies and staff directory connected. Existing company, inventory and sales records have not been changed.","good");
+ }
+ $("refreshBtn").disabled=!ownerReady;
 }
 $("inviteForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!ownerReady||busy)return;

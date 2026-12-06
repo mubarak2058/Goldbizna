@@ -147,6 +147,7 @@ const functions=getFunctions(undefined,"us-central1");
 const PLATFORM_OWNER_UID="nJWEZWpWwNSeGyTUymh1e2uyhes1";
 let ownerReady=false, busy=false, companyCache=[], roomCache=[], verificationRun=0;
 function message(text,type=""){const el=$("mainNotice");el.textContent=text;el.className="notice"+(type?" "+type:"");}
+function requireOwnerAction(action){if(!ownerReady){const detail=action+" is blocked because platform-owner verification is not complete. Sign in with the authorized owner account, wait for Owner verified, then refresh data.";message(detail,"bad");$("diagnostic").textContent=detail;return false;}if(busy){const detail=action+" is waiting because another operation is still running. Please wait and try again.";message(detail,"bad");return false;}return true;}
 function network(){const ok=navigator.onLine;$("network").textContent=ok?"● Device online":"● Device offline";$("network").style.color=ok?"#45ce91":"#f07878";$("platformStatus").textContent=ok?"Online":"Offline";$("platformNote").textContent="Device network status";}
 function safe(value){return String(value??"");}
 function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),ms);})]).finally(()=>clearTimeout(timer));}
@@ -243,7 +244,7 @@ function openWorkspaceEditor(company){
 }
 $("closeWorkspace").onclick=()=>{$("workspaceEditor").classList.add("hidden");};
 $("workspaceForm").addEventListener("submit",async event=>{
- event.preventDefault();if(!ownerReady||busy)return;
+ event.preventDefault();if(!requireOwnerAction("Saving workspace"))return;
  const payload={
   companyId:$("workspaceCompanyId").value,
   name:$("workspaceName").value.trim(),
@@ -300,7 +301,7 @@ async function loadRooms(){
  catch(e){$("roomList").textContent="Room directory unavailable. Deploy the updated Firebase Functions, then refresh.";}
 }
 async function saveRoom(room,changes){
- if(!ownerReady||busy)return;
+ if(!requireOwnerAction("Saving room details"))return;
  const payload={roomId:room.id,roomName:changes.roomName??room.roomName,roomUrl:companyScopedUrl(changes.roomUrl??room.roomUrl,room.companyId),managerEmail:changes.managerEmail??room.managerEmail??"",notes:changes.notes??room.notes??"",status:changes.status??room.status};
  busy=true;try{await httpsCallable(functions,"updateCompanyRoom")(payload);message("Room details updated.","good");await loadRooms();await loadAuditLogs();}
  catch(e){message("Room update failed: "+(e.message||e.code||"Check the room manager's company membership."),"bad");}
@@ -314,7 +315,7 @@ function editRoom(room){
  saveRoom(room,{roomName,roomUrl,managerEmail,notes});
 }
 $("roomForm").addEventListener("submit",async event=>{
- event.preventDefault();if(!ownerReady||busy)return;
+ event.preventDefault();if(!requireOwnerAction("Creating a room"))return;
  const payload={companyId:$("roomCompany").value,roomName:$("roomName").value.trim(),roomUrl:companyScopedUrl($("roomUrl").value.trim(),$("roomCompany").value),managerEmail:$("roomManager").value.trim(),notes:$("roomNotes").value.trim()};
  if(!payload.companyId||payload.roomName.length<2||!/^https:\/\//i.test(payload.roomUrl)){message("Choose a company, enter a room name and use a full HTTPS link.","bad");return;}
  busy=true;$("createRoomBtn").disabled=true;$("createRoomBtn").textContent="Creating…";
@@ -347,7 +348,7 @@ function renderNewUserCompanyOptions(){
  if(companyCache.some(c=>c.id===current))select.value=current;
 }
 $("addUserForm").addEventListener("submit",async event=>{
- event.preventDefault();if(!ownerReady||busy)return;
+ event.preventDefault();if(!requireOwnerAction("Adding a user"))return;
  const payload={companyId:$("newUserCompany").value,email:$("newUserEmail").value.trim().toLowerCase(),role:$("newUserRole").value};
  if(!payload.companyId||!payload.email){message("Choose a company and enter the user email.","bad");return;}
  busy=true;$("addUserBtn").disabled=true;$("addUserBtn").textContent="Adding user…";
@@ -417,7 +418,7 @@ function drawUsers(){
  }
 }
 async function changeMembership(user,role,status,permissions){
- if(!ownerReady||busy)return;
+ if(!requireOwnerAction("Updating user access"))return;
  if(!confirm("Save membership changes for "+(user.email||"this user")+"?\nRole: "+role+"\nStatus: "+status))return;
  busy=true;
  try{
@@ -511,7 +512,7 @@ async function loadMpesaAlerts(){
   }
  }catch(e){target.textContent="M-Pesa alert monitor unavailable. Deploy the updated Firebase Functions, then refresh.";}
 }
-async function changeStatus(companyId,status){if(!ownerReady||busy)return;if(!confirm("Change this company status to "+status+"?"))return;busy=true;try{await httpsCallable(functions,"setCompanyStatus")({companyId,status});message("Company status updated successfully.","good");await loadCompanies();await loadUsers();await loadAuditLogs();}catch(e){message("Could not update company: "+(e.message||e.code||"Unknown error"),"bad");}finally{busy=false;}}
+async function changeStatus(companyId,status){if(!requireOwnerAction("Changing company status"))return;if(!confirm("Change this company status to "+status+"?"))return;busy=true;try{await httpsCallable(functions,"setCompanyStatus")({companyId,status});message("Company status updated successfully.","good");await loadCompanies();await loadUsers();await loadAuditLogs();}catch(e){message("Could not update company: "+(e.message||e.code||"Unknown error"),"bad");}finally{busy=false;}}
 async function verify(user){
   const run=++verificationRun;
   network();
@@ -543,7 +544,7 @@ async function verify(user){
   $("ownerEmail").textContent=user.email||user.uid;$("ownerName").textContent="Verifying…";message("Checking your signed-in account…");try{await withTimeout(Promise.resolve(user),10000,"Account verification timed out.");
 if(run!==verificationRun)return;
 ownerReady=true;$("ownerName").textContent="Signed-in user";$("platformStatus").textContent="Owner verified";$("platformNote").textContent="Firebase Authentication session is active";$("healthAuth").textContent="PASS";$("healthAuth").style.borderColor="#276b50";message("Owner verified. Running live service checks…","good");$("diagnostic").textContent="Authentication is ready. Testing deployed backend endpoints and Firestore access.";const panels=await Promise.allSettled([loadCompanies(),loadUsers(),loadAuditLogs(),loadRooms(),loadLivePresence(),loadMpesaAlerts()]);if(run!==verificationRun)return;const checks=await runHealthDiagnostics();if(run!==verificationRun)return;const failed=checks.filter(x=>!x.ok).length;$("platformStatus").textContent=failed?"Needs attention":"Connected";$("platformNote").textContent=failed?failed+" live service check(s) failed":"Live backend and Firestore checks passed";message(failed?"Owner session is connected. The diagnostic panel shows the exact failing services.":"Master Control connected. All tested live services are responding.","good");$("diagnostic").textContent=failed?failed+" live check(s) failed. See the diagnostic details below for the exact error codes.":"Authentication, Cloud Functions and Firestore owner access passed. App Check and backup remain separately unverified.";}catch(e){if(run!==verificationRun)return;ownerReady=false;$("ownerName").textContent="Check connection";$("platformStatus").textContent="Limited";$("platformNote").textContent="Verification or server response delayed";message("Master Control is still open, but verification did not finish: "+(e.message||e.code||"Unknown error"),"bad");$("diagnostic").textContent="Try Refresh data when your connection is stable.";}}
-$("companyForm").addEventListener("submit",async e=>{e.preventDefault();if(!ownerReady){message("Cannot save yet: platform-owner verification is not ready. Check the owner and connection status above, then tap Refresh data.","bad");$("diagnostic").textContent="Company creation was blocked because ownerReady is false. Sign in with the authorized platform-owner account and wait for Owner verified / Connected before saving.";return;}if(busy){message("Another save is already in progress. Please wait.","bad");return;}const payload={name:$("companyName").value.trim(),legalName:$("legalName").value.trim(),adminEmail:$("adminEmail").value.trim(),phone:$("phone").value.trim(),companyUrl:$("companyUrl").value.trim(),country:$("country").value.trim()||"Kenya",currency:$("currency").value};if(!payload.name||!payload.adminEmail){message("Company name and admin email are required.","bad");return;}if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}busy=true;$("createBtn").disabled=true;$("createBtn").textContent="Creating…";try{const result=await httpsCallable(functions,"createCompany")(payload);message("Company created in pending status. ID: "+result.data.companyId,"good");$("companyForm").reset();$("country").value="Kenya";await loadCompanies();await loadUsers();await loadAuditLogs();}catch(e){message("Company creation failed: "+(e.message||e.code||"Check that the updated Firebase Functions have been deployed."),"bad");}finally{busy=false;$("createBtn").disabled=false;$("createBtn").textContent="Create pending company";}});
+$("companyForm").addEventListener("submit",async e=>{e.preventDefault();if(!requireOwnerAction("Creating a pending company"))return;const payload={name:$("companyName").value.trim(),legalName:$("legalName").value.trim(),adminEmail:$("adminEmail").value.trim(),phone:$("phone").value.trim(),companyUrl:$("companyUrl").value.trim(),country:$("country").value.trim()||"Kenya",currency:$("currency").value};if(!payload.name||!payload.adminEmail){message("Company name and admin email are required.","bad");return;}if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}busy=true;$("createBtn").disabled=true;$("createBtn").textContent="Creating…";try{const result=await httpsCallable(functions,"createCompany")(payload);message("Company created in pending status. ID: "+result.data.companyId,"good");$("companyForm").reset();$("country").value="Kenya";await loadCompanies();await loadUsers();await loadAuditLogs();}catch(e){message("Company creation failed: "+(e.message||e.code||"Check that the updated Firebase Functions have been deployed."),"bad");}finally{busy=false;$("createBtn").disabled=false;$("createBtn").textContent="Create pending company";}});
 $("refreshPresence").onclick=loadLivePresence;$("refreshMpesaAlerts").onclick=loadMpesaAlerts;$("enableAlarm").onclick=()=>{alarmSoundEnabled=!alarmSoundEnabled;$("enableAlarm").textContent=alarmSoundEnabled?"Sound alarm enabled ✓":"Enable sound alarm";if(alarmSoundEnabled)beepAlarm()};$("refreshUsers").onclick=loadUsers;$("userSearch").addEventListener("input",drawUsers);$("userFilter").addEventListener("change",drawUsers);$("refreshAudit").onclick=loadAuditLogs;$("companySearch").addEventListener("input",drawCompanyList);$("companyFilter").addEventListener("change",drawCompanyList);
 $("refresh").onclick=async()=>{network();if(ownerReady){try{await loadCompanies();await loadUsers();await loadAuditLogs();await loadRooms();await loadLivePresence();await loadMpesaAlerts();message("Company, user, room, presence and payment-security data refreshed.","good");}catch(e){message("Refresh failed: "+(e.message||e.code),"bad");}}else if(auth.currentUser){await verify(auth.currentUser);}};
 $("reload").onclick=()=>location.reload();$("softRefresh").onclick=()=>location.reload();$("hardReload").onclick=()=>location.reload();$("checkNetwork").onclick=()=>{network();$("diagnostic").textContent=navigator.onLine?"Network available. Firebase and backend status are verified separately.":"Device is offline; reconnect and retry.";};$("backHome").onclick=()=>location.href="index.html";window.addEventListener("online",network);window.addEventListener("offline",network);

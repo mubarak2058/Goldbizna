@@ -51,4 +51,4 @@ jobs:
         run: npm install --omit=dev
 
       - name: Deploy Cloud Functions and Firestore security rules
-        run: firebase deploy --only functions,firestore:rules --project goldbizna --non-interactive
+        run: firebase deploy --only functions --project goldbizna --non-interactive

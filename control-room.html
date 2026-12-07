@@ -66,6 +66,7 @@
 <div class="field"><label for="country">Country</label><input id="country" value="Kenya" maxlength="60"></div>
 <div class="field"><label for="currency">Currency</label><select id="currency"><option value="KES">KES — Kenyan Shilling</option><option value="USD">USD — US Dollar</option><option value="UGX">UGX — Uganda Shilling</option><option value="TZS">TZS — Tanzania Shilling</option></select></div>
 </div><div class="formactions"><button class="btn gold" id="createBtn" type="submit">Create pending company</button><button class="btn" type="reset">Clear</button></div>
+<div id="companySaveStatus" role="status" aria-live="polite" style="display:block;margin-top:12px;padding:12px;border:1px solid #6b542b;border-radius:10px;background:#17140f;color:#ecd9ad;white-space:pre-wrap;overflow-wrap:anywhere">Ready. Enter company details and tap Create pending company once.</div>
 </form>
 <div class="muted" style="margin-top:12px">Creates a company registry entry and pending admin invitation record. It does not copy or move your existing MABROUK POS data.</div>
 </div>
@@ -798,77 +799,49 @@ async function verify(user){
   $("ownerEmail").textContent=user.email||user.uid;$("ownerName").textContent="Verifying…";message("Checking your signed-in account…");try{await withTimeout(Promise.resolve(user),10000,"Account verification timed out.");
 if(run!==verificationRun)return;
 ownerReady=true;$("ownerName").textContent="Signed-in user";$("platformStatus").textContent="Owner verified";$("platformNote").textContent="Firebase Authentication session is active";$("healthAuth").textContent="PASS";$("healthAuth").style.borderColor="#276b50";message("Owner verified. Running live service checks…","good");$("diagnostic").textContent="Authentication is ready. Testing deployed backend endpoints and Firestore access.";const panels=await Promise.allSettled([loadCompanies(),loadUsers(),loadAuditLogs(),loadRooms(),loadLivePresence(),loadMpesaAlerts(),loadPlatformSyncOverview()]);if(run!==verificationRun)return;const checks=await runHealthDiagnostics();if(run!==verificationRun)return;const failed=checks.filter(x=>!x.ok).length;$("platformStatus").textContent=failed?"Needs attention":"Connected";$("platformNote").textContent=failed?failed+" live service check(s) failed":"Live backend and Firestore checks passed";message(failed?"Owner session is connected. The diagnostic panel shows the exact failing services.":"Master Control connected. All tested live services are responding.","good");$("diagnostic").textContent=failed?failed+" live check(s) failed. See the diagnostic details below for the exact error codes.":"Authentication, Cloud Functions and Firestore owner access passed. App Check and backup remain separately unverified.";}catch(e){if(run!==verificationRun)return;ownerReady=false;$("ownerName").textContent="Check connection";$("platformStatus").textContent="Limited";$("platformNote").textContent="Verification or server response delayed";message("Master Control is still open, but verification did not finish: "+(e.message||e.code||"Unknown error"),"bad");$("diagnostic").textContent="Try Refresh data when your connection is stable.";}}
+function companySaveStatus(text,type="info"){
+ const el=$("companySaveStatus");if(el){el.style.display="block";el.textContent=text;el.style.borderColor=type==="good"?"#276b50":type==="bad"?"#773b40":"#6b542b";el.style.background=type==="good"?"#10251d":type==="bad"?"#2a1519":"#17140f";el.style.color=type==="good"?"#a9e6c9":type==="bad"?"#ffc1c1":"#ecd9ad";}
+ message(text,type==="good"?"good":type==="bad"?"bad":"");
+}
 $("companyForm").addEventListener("submit",async e=>{
  e.preventDefault();
- if(!requireOwnerAction("Creating a pending company"))return;
- const payload={
-  name:$("companyName").value.trim(),
-  legalName:$("legalName").value.trim(),
-  adminEmail:$("adminEmail").value.trim().toLowerCase(),
-  phone:$("phone").value.trim(),
-  companyUrl:$("companyUrl").value.trim(),
-  country:$("country").value.trim()||"Kenya",
-  currency:$("currency").value
- };
- if(payload.name.length<2||!payload.adminEmail){message("Enter a company name and administrator email address.","bad");return;}
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.adminEmail)){message("Enter a valid administrator email address.","bad");return;}
- if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}
- busy=true;
- const button=$("createBtn");
- button.disabled=true;button.textContent="Saving company…";
+ if(!requireOwnerAction("Creating a pending company")){companySaveStatus("NOT STARTED · "+$("mainNotice").textContent,"bad");return;}
+ const payload={name:$("companyName").value.trim(),legalName:$("legalName").value.trim(),adminEmail:$("adminEmail").value.trim().toLowerCase(),phone:$("phone").value.trim(),companyUrl:$("companyUrl").value.trim(),country:$("country").value.trim()||"Kenya",currency:$("currency").value};
+ if(payload.name.length<2||!payload.adminEmail){companySaveStatus("NOT SAVED · Enter a company name and administrator email address.","bad");return;}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.adminEmail)){companySaveStatus("NOT SAVED · Enter a valid administrator email address.","bad");return;}
+ if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){companySaveStatus("NOT SAVED · Company link must start with https://","bad");return;}
+ busy=true;const button=$("createBtn");button.disabled=true;button.textContent="Saving company…";
+ let companyId="",saveMode="callable",saveConfirmed=false;
+ companySaveStatus("SAVING · Sending company details to Firebase. Please keep this page open.");
  try{
-  let companyId="",saveMode="callable";
   try{
-   const result=await withTimeout(httpsCallable(functions,"createCompany")(payload),20000,"Company save request timed out. Check the company registry before retrying.");
-   companyId=result.data?.companyId;
-   if(!companyId)throw new Error("The server response did not include a company ID. Check the company registry before submitting again.");
+   const result=await withTimeout(httpsCallable(functions,"createCompany",{timeout:25000})(payload),28000,"Firebase company save timed out after 28 seconds.");
+   companyId=result.data?.companyId||"";if(!companyId)throw Object.assign(new Error("The backend responded without a company ID."),{code:"missing-company-id"});
+   saveConfirmed=true;
   }catch(functionError){
    const fallbackCodes=["functions/not-found","functions/unavailable","functions/failed-precondition"];
    if(!fallbackCodes.includes(functionError?.code))throw functionError;
-   // Safe fallback: Firestore rules permit company registry writes only by the verified platform owner.
-   // Admin membership and audit records remain server-only and are NOT fabricated here.
-   const registry=await withTimeout(getDocs(collection(db,"companies")),12000,"Could not check existing company records before retrying.");
-   const existing=registry.docs.find(item=>{
-    const data=item.data();
-    return data.createdBy===auth.currentUser.uid&&String(data.name||"").trim().toLowerCase()===payload.name.toLowerCase()&&String(data.adminEmail||"").trim().toLowerCase()===payload.adminEmail;
-   });
-   if(existing){
-    companyId=existing.id;saveMode="existing";
-   }else{
+   companySaveStatus("BACKUP SAVE · Callable backend unavailable ("+(functionError.code||"unknown")+"). Checking the company registry safely.");
+   const registry=await withTimeout(getDocs(collection(db,"companies")),12000,"Could not read the company registry before backup save.");
+   const existing=registry.docs.find(item=>{const d=item.data();return d.createdBy===auth.currentUser?.uid&&String(d.name||"").trim().toLowerCase()===payload.name.toLowerCase()&&String(d.adminEmail||"").trim().toLowerCase()===payload.adminEmail;});
+   if(existing){companyId=existing.id;saveMode="existing";saveConfirmed=true;}
+   else{
     const ref=doc(collection(db,"companies"));companyId=ref.id;
-    await withTimeout(setDoc(ref,{
-     ...payload,status:"pending",plan:"free",
-     subscription:{plan:"free",status:"trial",billingCycle:"none",renewalAt:null},
-     branding:{mode:"company",displayName:payload.name,logoUrl:"",primaryColor:"#c90024",secondaryColor:"#ffffff"},
-     dataModelVersion:1,dataMode:"tenant_scoped",
-     adminInvitation:{email:payload.adminEmail,status:"awaiting_server_invitation"},
-     createdAt:serverTimestamp(),createdBy:auth.currentUser.uid,updatedAt:serverTimestamp()
-    }),15000,"Firestore did not confirm the company registry save.");
-    saveMode="direct";
+    await withTimeout(setDoc(ref,{...payload,status:"pending",plan:"free",subscription:{plan:"free",status:"trial",billingCycle:"none",renewalAt:null},branding:{mode:"company",displayName:payload.name,logoUrl:"",primaryColor:"#c90024",secondaryColor:"#ffffff"},dataModelVersion:1,dataMode:"tenant_scoped",adminInvitation:{email:payload.adminEmail,status:"awaiting_server_invitation"},createdAt:serverTimestamp(),createdBy:auth.currentUser.uid,updatedAt:serverTimestamp()}),15000,"Firestore did not confirm the company registry write.");
+    saveMode="direct";saveConfirmed=true;
    }
   }
-  if(!companyId)throw new Error("Company save was not confirmed. No form data has been cleared.");
-  $("companyForm").reset();$("country").value="Kenya";
-  button.textContent="Saved ✓";
-  await loadCompanies();
-  if(saveMode==="direct"){
-   message("COMPANY RECORD SAVED · Pending · ID: "+companyId+". Admin invitation and audit log still need the deployed backend. Do not submit this company again.","good");
-  }else if(saveMode==="existing"){
-   message("This company already exists (ID: "+companyId+"). The existing record was loaded; no duplicate was created.","good");
-  }else{
-   const refreshTasks=[["staff directory",loadUsers],["activity log",loadAuditLogs]];
-   const refreshResults=await Promise.allSettled(refreshTasks.map(([,fn])=>fn()));
-   const failed=refreshResults.map((item,index)=>item.status==="rejected"?refreshTasks[index][0]:null).filter(Boolean);
-   message(failed.length?"Company saved (ID: "+companyId+"). "+failed.join(", ")+" could not refresh.":"Company saved successfully in pending status. ID: "+companyId,"good");
-  }
+  if(!saveConfirmed||!companyId)throw new Error("Firebase did not confirm a company record. The form has been kept so you can retry.");
+  $("companyForm").reset();$("country").value="Kenya";button.textContent="Saved ✓";
+  companySaveStatus((saveMode==="existing"?"ALREADY SAVED · Existing company loaded.":"COMPANY SAVED · Pending approval.")+"\nCompany ID: "+companyId+(saveMode==="direct"?"\nNote: administrator invitation and audit entry require the deployed backend." : ""),"good");
+  const refreshes=await Promise.allSettled([loadCompanies(),loadUsers(),loadAuditLogs()]);
+  const failed=refreshes.map((x,i)=>x.status==="rejected"?["company list","staff directory","activity log"][i]:null).filter(Boolean);
+  if(failed.length)companySaveStatus("COMPANY SAVED · ID: "+companyId+"\nDashboard refresh incomplete: "+failed.join(", ")+". Tap Refresh data. Do NOT submit this company again.","good");
  }catch(error){
-  const code=error?.code||"";
-  const detail=error?.message||"Unknown error";
-  const deploymentBlocked=["functions/not-found","functions/unavailable","functions/failed-precondition"].includes(code);
-  message("Company was not confirmed as saved ("+(code||"request error")+"): "+detail+(deploymentBlocked?" The createCompany backend may be missing or blocked from deployment. Check Firebase Functions status before retrying.":""),"bad");
- }finally{
-  busy=false;button.disabled=false;button.textContent="Create pending company";
- }
+  const code=error?.code||"unknown",detail=error?.message||String(error||"Unknown error");
+  console.error("Company save failed:",error);
+  companySaveStatus((saveConfirmed?"COMPANY SAVED · ID: "+companyId+"\n":"NOT CONFIRMED AS SAVED · ")+"Firebase error: "+code+"\nDetails: "+detail+"\nYour form has "+(saveConfirmed?"been cleared because the save was confirmed.":"been kept. Check the details and retry only after resolving the error."),"bad");
+ }finally{busy=false;button.disabled=false;button.textContent="Create pending company";}
 });
 $("refreshPlatformSync").onclick=()=>loadPlatformSyncOverview().catch(()=>{});
 $("refreshPresence").onclick=loadLivePresence;$("refreshMpesaAlerts").onclick=loadMpesaAlerts;$("enableAlarm").onclick=()=>{alarmSoundEnabled=!alarmSoundEnabled;$("enableAlarm").textContent=alarmSoundEnabled?"Sound alarm enabled ✓":"Enable sound alarm";if(alarmSoundEnabled)beepAlarm()};$("refreshUsers").onclick=loadUsers;$("userSearch").addEventListener("input",drawUsers);$("userFilter").addEventListener("change",drawUsers);$("userCompanyFilter").addEventListener("change",drawUsers);$("refreshAudit").onclick=loadAuditLogs;$("companySearch").addEventListener("input",drawCompanyList);$("companyFilter").addEventListener("change",drawCompanyList);

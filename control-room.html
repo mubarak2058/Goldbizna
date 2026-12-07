@@ -191,7 +191,7 @@ async function runHealthDiagnostics(){
  ];
  const results=await Promise.all(rows.map(async([label,name])=>{
   try{await withTimeout(httpsCallable(functions,name)({}),12000,label+" health check timed out");return {label,ok:true};}
-  catch(error){return {label,ok:false,error:error?.code||error?.message||"Unknown error"};}
+  catch(error){return {label,ok:false,error:[error?.code,error?.message].filter(Boolean).join(" · ")||"Unknown error"};}
  }));
  const failed=results.filter(x=>!x.ok);
  $("healthFunctions").textContent=failed.length?failed.length+" ENDPOINT(S) FAIL":"PASS · 6/6";
@@ -202,7 +202,7 @@ async function runHealthDiagnostics(){
   $("healthFirestore").textContent="PASS";
   $("healthFirestore").style.borderColor="#276b50";
  }catch(error){
-  failed.push({label:"Firestore owner read",ok:false,error:error?.code||error?.message||"Unknown error"});
+  failed.push({label:"Firestore owner read",ok:false,error:[error?.code,error?.message].filter(Boolean).join(" · ")||"Unknown error"});
   $("healthFirestore").textContent="FAIL";
   $("healthFirestore").style.borderColor="#a94b50";
  }
@@ -259,7 +259,8 @@ async function runOneTapRepair(){
   lines.push("DEPLOYMENT LIMIT · If Cloud Functions are missing, Firebase currently blocks deployment because Artifact Registry requires the Blaze plan. This button cannot bypass that billing requirement.");
   output.textContent=lines.join("\n");
   $("diagnostic").textContent=total?total+" item(s) need attention. See the One-Tap results below.":"All tested pages and live services passed.";
-  message(total?"One-tap audit completed. Some issues need an authorised backend or deployment fix.":"One-tap audit completed successfully for all tested checks.",total?"bad":"good");
+  const failures=[...dataResults.filter(x=>!x.ok).map(x=>x.label+": "+x.error),...backendFailures.map(x=>x.label+": "+x.error)];
+  message(total?"ONE-TAP CHECK · "+total+" issue(s): "+failures.join(" | "):"One-tap audit completed successfully for all tested checks.",total?"bad":"good");
  }catch(error){
   output.textContent="The one-tap audit stopped safely: "+(error?.message||String(error));
   message("One-tap audit did not complete.","bad");
@@ -798,7 +799,7 @@ async function verify(user){
   }
   $("ownerEmail").textContent=user.email||user.uid;$("ownerName").textContent="Verifying…";message("Checking your signed-in account…");try{await withTimeout(Promise.resolve(user),10000,"Account verification timed out.");
 if(run!==verificationRun)return;
-ownerReady=true;$("ownerName").textContent="Signed-in user";$("platformStatus").textContent="Owner verified";$("platformNote").textContent="Firebase Authentication session is active";$("healthAuth").textContent="PASS";$("healthAuth").style.borderColor="#276b50";message("Owner verified. Running live service checks…","good");$("diagnostic").textContent="Authentication is ready. Testing deployed backend endpoints and Firestore access.";const panels=await Promise.allSettled([loadCompanies(),loadUsers(),loadAuditLogs(),loadRooms(),loadLivePresence(),loadMpesaAlerts(),loadPlatformSyncOverview()]);if(run!==verificationRun)return;const checks=await runHealthDiagnostics();if(run!==verificationRun)return;const failed=checks.filter(x=>!x.ok).length;$("platformStatus").textContent=failed?"Needs attention":"Connected";$("platformNote").textContent=failed?failed+" live service check(s) failed":"Live backend and Firestore checks passed";message(failed?"Owner session is connected. The diagnostic panel shows the exact failing services.":"Master Control connected. All tested live services are responding.","good");$("diagnostic").textContent=failed?failed+" live check(s) failed. See the diagnostic details below for the exact error codes.":"Authentication, Cloud Functions and Firestore owner access passed. App Check and backup remain separately unverified.";}catch(e){if(run!==verificationRun)return;ownerReady=false;$("ownerName").textContent="Check connection";$("platformStatus").textContent="Limited";$("platformNote").textContent="Verification or server response delayed";message("Master Control is still open, but verification did not finish: "+(e.message||e.code||"Unknown error"),"bad");$("diagnostic").textContent="Try Refresh data when your connection is stable.";}}
+ownerReady=true;$("ownerName").textContent="Signed-in user";$("platformStatus").textContent="Owner verified";$("platformNote").textContent="Firebase Authentication session is active";$("healthAuth").textContent="PASS";$("healthAuth").style.borderColor="#276b50";message("Owner verified. Running live service checks…","good");$("diagnostic").textContent="Authentication is ready. Testing deployed backend endpoints and Firestore access.";const panels=await Promise.allSettled([loadCompanies(),loadUsers(),loadAuditLogs(),loadRooms(),loadLivePresence(),loadMpesaAlerts(),loadPlatformSyncOverview()]);if(run!==verificationRun)return;const checks=await runHealthDiagnostics();if(run!==verificationRun)return;const failed=checks.filter(x=>!x.ok).length;$("platformStatus").textContent=failed?"Needs attention":"Connected";$("platformNote").textContent=failed?failed+" live service check(s) failed":"Live backend and Firestore checks passed";message(failed?"OWNER SIGN-IN PASSED · "+failed+" BACKEND CHECKS FAILED: "+checks.filter(x=>!x.ok).map(x=>x.label+": "+x.error).join(" | "):"Master Control connected. All tested live services are responding.","good");$("diagnostic").textContent=failed?failed+" live check(s) failed. See the diagnostic details below for the exact error codes.":"Authentication, Cloud Functions and Firestore owner access passed. App Check and backup remain separately unverified.";}catch(e){if(run!==verificationRun)return;ownerReady=false;$("ownerName").textContent="Check connection";$("platformStatus").textContent="Limited";$("platformNote").textContent="Verification or server response delayed";message("Master Control is still open, but verification did not finish: "+(e.message||e.code||"Unknown error"),"bad");$("diagnostic").textContent="Try Refresh data when your connection is stable.";}}
 function companySaveStatus(text,type="info"){
  const el=$("companySaveStatus");if(el){el.style.display="block";el.textContent=text;el.style.borderColor=type==="good"?"#276b50":type==="bad"?"#773b40":"#6b542b";el.style.background=type==="good"?"#10251d":type==="bad"?"#2a1519":"#17140f";el.style.color=type==="good"?"#a9e6c9":type==="bad"?"#ffc1c1":"#ecd9ad";}
  message(text,type==="good"?"good":type==="bad"?"bad":"");

@@ -339,6 +339,12 @@ function drawCompanyList(){
   const summary=document.createElement("small");
   summary.textContent=[safe(c.adminEmail)||"No admin email",safe(c.phone)||"No phone",safe(c.country)||"Country not set",safe(c.currency)||"Currency not set"].join(" · ");
   info.append(summary);
+  const companyMembers=Array.isArray(userCache)?userCache.filter(u=>u.companyId===c.id):[];
+  const activeMembers=companyMembers.filter(u=>u.status==="active").length;
+  const memberStats=document.createElement("small");
+  memberStats.style.cssText="display:block;margin-top:5px;color:#9b001c;font-weight:800";
+  memberStats.textContent="Staff & invitations: "+companyMembers.length+" · Active: "+activeMembers+" · Plan: "+(safe(c.plan)||"free");
+  info.append(memberStats);
   if(c.companyUrl){try{const link=new URL(c.companyUrl);if(link.protocol==="https:"){const open=document.createElement("a");open.href=link.href;open.target="_blank";open.rel="noopener noreferrer";open.textContent="Open company link ↗";open.style.cssText="display:inline-block;margin-top:7px;color:#c90024;font-weight:800;font-size:12px;overflow-wrap:anywhere";info.append(open);}}catch(_){}}
   const details=document.createElement("div");details.className="muted";details.hidden=true;details.style.cssText="margin-top:8px;padding:9px;border-left:3px solid #c90024;background:#fff7f8;overflow-wrap:anywhere";
   const created=c.createdAt?.toDate?.()?.toLocaleString?.()||c.createdAt||"Not available";
@@ -580,7 +586,7 @@ async function loadUsers(){
  $("userList").textContent="Loading user directory…";
  try{
   const result=await withTimeout(httpsCallable(functions,"listPlatformUsers")({}),12000,"User directory took too long to respond.");
-  userCache=result.data?.users||[];drawUsers();
+  userCache=result.data?.users||[];drawUsers();drawCompanyList();
  }catch(e){const code=e?.code||"unknown";const detail=e?.message||"No error details returned";$("userList").textContent="Could not load staff directory ("+code+"): "+detail+" — check that the latest Firebase Functions are deployed, then tap Refresh users.";}
 }
 const labels={

@@ -97,8 +97,10 @@ th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #edf0ed;font-siz
 
 <script type="module">
 import { db } from './firebase.js';
-import { collection, onSnapshot, doc, deleteDoc } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+import { collection, onSnapshot, doc, deleteDoc, query, where } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
 const SK='goldbizna_sales';
+const companyId=new URLSearchParams(location.search).get('companyId')||'';
+const salesSource=companyId?query(collection(db,'sales'),where('companyId','==',companyId)):collection(db,'sales');
 let sales=[];
 const $=id=>document.getElementById(id);
 const money=n=>Number(n||0).toFixed(2);
@@ -188,7 +190,7 @@ $('close').onclick=()=>$('detailModal').style.display='none';
 $('close2').onclick=()=>$('detailModal').style.display='none';
 $('detailModal').addEventListener('click',e=>{if(e.target===$('detailModal'))$('detailModal').style.display='none'});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('detailModal').style.display='none'});
-onSnapshot(collection(db,'sales'),snapshot=>{sales=snapshot.docs.map(d=>({id:d.id,...d.data()}));sales.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));render();},error=>{console.error('Sales cloud read failed',error);toast('Firebase sales unavailable: '+(error.code||error.message));$('resultInfo').textContent='Unable to read cloud sales. Check Firebase sign-in and Firestore rules.';});
+onSnapshot(salesSource,snapshot=>{sales=snapshot.docs.map(d=>({id:d.id,...d.data()}));sales.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));render();},error=>{console.error('Sales cloud read failed',error);toast('Firebase sales unavailable: '+(error.code||error.message));$('resultInfo').textContent='Unable to read cloud sales. Check Firebase sign-in and Firestore rules.';});
 render();
 </script>
 

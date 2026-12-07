@@ -819,7 +819,7 @@ $("companyForm").addEventListener("submit",async e=>{
    companyId=result.data?.companyId||"";if(!companyId)throw Object.assign(new Error("The backend responded without a company ID."),{code:"missing-company-id"});
    saveConfirmed=true;
   }catch(functionError){
-   const fallbackCodes=["functions/not-found","functions/unavailable","functions/failed-precondition"];
+   const fallbackCodes=["functions/not-found","functions/unavailable","functions/failed-precondition","functions/internal"];
    if(!fallbackCodes.includes(functionError?.code))throw functionError;
    companySaveStatus("BACKUP SAVE · Callable backend unavailable ("+(functionError.code||"unknown")+"). Checking the company registry safely.");
    const registry=await withTimeout(getDocs(collection(db,"companies")),12000,"Could not read the company registry before backup save.");

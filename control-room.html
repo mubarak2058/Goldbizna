@@ -168,6 +168,7 @@
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
+import {collection,doc,setDoc,getDocs,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 const $=id=>document.getElementById(id);
 const functions=getFunctions(undefined,"us-central1");
 const PLATFORM_OWNER_UID="nJWEZWpWwNSeGyTUymh1e2uyhes1";
@@ -461,7 +462,28 @@ $("workspaceForm").addEventListener("submit",async event=>{
 });
 
 
-async function loadCompanies(){if(!ownerReady)return;const call=httpsCallable(functions,"listCompanies");$("companyList").textContent="Loading company records…";try{const result=await withTimeout(call({}),12000,"Company registry took too long to respond.");renderCompanies(result.data?.companies||[]);}catch(e){$("companyList").textContent="Company records are temporarily unavailable. Tap Refresh data to try again.";$("companyCount").textContent="—";$("activeCount").textContent="—";$("pendingCount").textContent="—";$("suspendedCount").textContent="—";throw e;}}
+async function loadCompanies(){
+ if(!ownerReady)return;
+ $("companyList").textContent="Loading company records…";
+ try{
+  const result=await withTimeout(httpsCallable(functions,"listCompanies")({}),12000,"Company registry took too long to respond.");
+  renderCompanies(result.data?.companies||[]);
+ }catch(functionError){
+  try{
+   // Owner-only Firestore read fallback keeps the registry visible when callable functions are not deployed.
+   const snapshot=await withTimeout(getDocs(collection(db,"companies")),12000,"Direct company registry read timed out.");
+   const companies=snapshot.docs.map(item=>({id:item.id,...item.data()}));
+   companies.sort((a,b)=>{const av=a.createdAt?.toMillis?.()||0,bv=b.createdAt?.toMillis?.()||0;return bv-av;});
+   renderCompanies(companies);
+   $("companyList").dataset.registryMode="firestore-fallback";
+   if(!companies.length)$("companyList").textContent="No registered companies yet. The direct owner registry connection is ready.";
+  }catch(readError){
+   $("companyList").textContent="Company records unavailable. Callable: "+(functionError.code||functionError.message||"error")+" · Firestore: "+(readError.code||readError.message||"error");
+   $("companyCount").textContent="—";$("activeCount").textContent="—";$("pendingCount").textContent="—";$("suspendedCount").textContent="—";
+   throw readError;
+  }
+ }
+}
 function renderRoomCompanyOptions(){
  const select=$("roomCompany");if(!select)return;
  const current=select.value;select.replaceChildren();
@@ -795,19 +817,49 @@ $("companyForm").addEventListener("submit",async e=>{
  const button=$("createBtn");
  button.disabled=true;button.textContent="Saving company…";
  try{
-  const result=await withTimeout(httpsCallable(functions,"createCompany")(payload),20000,"Company save request timed out. Check the company registry before retrying.");
-  const companyId=result.data?.companyId;
-  if(!companyId)throw new Error("The server response did not include a company ID. Check the company registry before submitting again.");
+  let companyId="",saveMode="callable";
+  try{
+   const result=await withTimeout(httpsCallable(functions,"createCompany")(payload),20000,"Company save request timed out. Check the company registry before retrying.");
+   companyId=result.data?.companyId;
+   if(!companyId)throw new Error("The server response did not include a company ID. Check the company registry before submitting again.");
+  }catch(functionError){
+   const fallbackCodes=["functions/not-found","functions/unavailable","functions/failed-precondition"];
+   if(!fallbackCodes.includes(functionError?.code))throw functionError;
+   // Safe fallback: Firestore rules permit company registry writes only by the verified platform owner.
+   // Admin membership and audit records remain server-only and are NOT fabricated here.
+   const registry=await withTimeout(getDocs(collection(db,"companies")),12000,"Could not check existing company records before retrying.");
+   const existing=registry.docs.find(item=>{
+    const data=item.data();
+    return data.createdBy===auth.currentUser.uid&&String(data.name||"").trim().toLowerCase()===payload.name.toLowerCase()&&String(data.adminEmail||"").trim().toLowerCase()===payload.adminEmail;
+   });
+   if(existing){
+    companyId=existing.id;saveMode="existing";
+   }else{
+    const ref=doc(collection(db,"companies"));companyId=ref.id;
+    await withTimeout(setDoc(ref,{
+     ...payload,status:"pending",plan:"free",
+     subscription:{plan:"free",status:"trial",billingCycle:"none",renewalAt:null},
+     branding:{mode:"company",displayName:payload.name,logoUrl:"",primaryColor:"#c90024",secondaryColor:"#ffffff"},
+     dataModelVersion:1,dataMode:"tenant_scoped",
+     adminInvitation:{email:payload.adminEmail,status:"awaiting_server_invitation"},
+     createdAt:serverTimestamp(),createdBy:auth.currentUser.uid,updatedAt:serverTimestamp()
+    }),15000,"Firestore did not confirm the company registry save.");
+    saveMode="direct";
+   }
+  }
+  if(!companyId)throw new Error("Company save was not confirmed. No form data has been cleared.");
   $("companyForm").reset();$("country").value="Kenya";
-  message("COMPANY SAVED · Pending approval · Company ID: "+companyId,"good");
   button.textContent="Saved ✓";
-  const refreshTasks=[["company list",loadCompanies],["staff directory",loadUsers],["activity log",loadAuditLogs]];
-  const refreshResults=await Promise.allSettled(refreshTasks.map(([,fn])=>fn()));
-  const failed=refreshResults.map((item,index)=>item.status==="rejected"?refreshTasks[index][0]:null).filter(Boolean);
-  if(failed.length){
-   message("Company was saved successfully (ID: "+companyId+"). However, "+failed.join(", ")+" could not refresh. Use Refresh data; do not submit the same company again.","bad");
+  await loadCompanies();
+  if(saveMode==="direct"){
+   message("COMPANY RECORD SAVED · Pending · ID: "+companyId+". Admin invitation and audit log still need the deployed backend. Do not submit this company again.","good");
+  }else if(saveMode==="existing"){
+   message("This company already exists (ID: "+companyId+"). The existing record was loaded; no duplicate was created.","good");
   }else{
-   message("Company saved successfully in pending status. ID: "+companyId,"good");
+   const refreshTasks=[["staff directory",loadUsers],["activity log",loadAuditLogs]];
+   const refreshResults=await Promise.allSettled(refreshTasks.map(([,fn])=>fn()));
+   const failed=refreshResults.map((item,index)=>item.status==="rejected"?refreshTasks[index][0]:null).filter(Boolean);
+   message(failed.length?"Company saved (ID: "+companyId+"). "+failed.join(", ")+" could not refresh.":"Company saved successfully in pending status. ID: "+companyId,"good");
   }
  }catch(error){
   const code=error?.code||"";

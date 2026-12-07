@@ -71,6 +71,17 @@
 </div>
 </section>
 <section class="panel" style="margin-top:13px">
+ <div class="panelhead"><div><h2>Company performance overview</h2><div class="muted">Live company-by-company staffing, rooms and platform activity</div></div><button class="btn" type="button" id="refreshPerformance">↻ Refresh overview</button></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));margin:12px 0">
+  <div class="card"><div class="muted">Total memberships</div><div class="metric" id="perfMembers">—</div></div>
+  <div class="card"><div class="muted">Active memberships</div><div class="metric" id="perfActiveMembers">—</div></div>
+  <div class="card"><div class="muted">Company rooms</div><div class="metric" id="perfRooms">—</div></div>
+  <div class="card"><div class="muted">Recent activity</div><div class="metric" id="perfActivity">—</div></div>
+ </div>
+ <div id="companyPerformanceList" class="list"><div class="muted">Waiting for company data…</div></div>
+ <div class="muted" style="margin-top:10px">Sales totals and inventory value are not shown here yet: the current POS sales and stock records are not available in a verified, shared company-level cloud dataset. This dashboard does not guess or alter those records.</div>
+</section>
+<section class="panel" style="margin-top:13px">
  <div class="panelhead"><div><h2>Multi-room management</h2><div class="muted">Create room links, assign company managers and control workspace access</div></div><span class="tag">OWNER CONTROLLED</span></div>
  <form id="roomForm">
   <div class="formgrid">
@@ -160,7 +171,7 @@ import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/12.
 const $=id=>document.getElementById(id);
 const functions=getFunctions(undefined,"us-central1");
 const PLATFORM_OWNER_UID="nJWEZWpWwNSeGyTUymh1e2uyhes1";
-let ownerReady=false, busy=false, companyCache=[], roomCache=[], verificationRun=0;
+let ownerReady=false, busy=false, companyCache=[], roomCache=[], presenceCache=[], verificationRun=0;
 function message(text,type=""){const el=$("mainNotice");el.textContent=text;el.className="notice"+(type?" "+type:"");}
 function requireOwnerAction(action){if(!ownerReady){const detail=action+" is blocked because platform-owner verification is not complete. Sign in with the authorized owner account, wait for Owner verified, then refresh data.";message(detail,"bad");$("diagnostic").textContent=detail;return false;}if(busy){const detail=action+" is waiting because another operation is still running. Please wait and try again.";message(detail,"bad");return false;}return true;}
 function network(){const ok=navigator.onLine;$("network").textContent=ok?"● Device online":"● Device offline";$("network").style.color=ok?"#45ce91":"#f07878";$("platformStatus").textContent=ok?"Online":"Offline";$("platformNote").textContent="Device network status";}
@@ -310,6 +321,38 @@ function companyScopedUrl(value,companyId){
  try{const url=new URL(value);url.searchParams.set("companyId",companyId);return url.toString();}
  catch(_){return value;}
 }
+function drawCompanyPerformance(){
+ const target=$("companyPerformanceList");if(!target)return;
+ const memberships=Array.isArray(userCache)?userCache:[];
+ const rooms=Array.isArray(roomCache)?roomCache:[];
+ const activity=Array.isArray(auditCache)?auditCache:[];
+ $("perfMembers").textContent=memberships.length;
+ $("perfActiveMembers").textContent=memberships.filter(u=>u.status==="active").length;
+ $("perfRooms").textContent=rooms.length;
+ $("perfActivity").textContent=activity.length;
+ target.replaceChildren();
+ if(!companyCache.length){target.textContent="No registered companies to summarize.";return;}
+ for(const company of companyCache){
+  const members=memberships.filter(u=>u.companyId===company.id);
+  const active=members.filter(u=>u.status==="active").length;
+  const companyRooms=rooms.filter(r=>r.companyId===company.id);
+  const companyActivity=activity.filter(a=>a.companyId===company.id);
+  const online=presenceCache.filter(p=>p.companyId===company.id&&p.status==="online").length;
+  const row=document.createElement("div");row.className="company";
+  const info=document.createElement("div");info.style.flex="1";info.style.minWidth="0";
+  const title=document.createElement("b");title.textContent=safe(company.name)||"Unnamed company";
+  const details=document.createElement("small");
+  details.textContent="Status: "+safe(company.status||"unknown").toUpperCase()+" · Staff/invitations: "+members.length+" · Active staff: "+active+" · Online now: "+online+" · Rooms: "+companyRooms.length+" · Activity records: "+companyActivity.length;
+  info.append(title,details);
+  const status=document.createElement("span");status.className="tag";status.textContent=safe(company.status||"unknown").toUpperCase();
+  row.append(info,status);target.append(row);
+ }
+}
+$("refreshPerformance")?.addEventListener("click",async()=>{
+ if(!requireOwnerAction("Refreshing company performance"))return;
+ await Promise.allSettled([loadCompanies(),loadUsers(),loadRooms(),loadAuditLogs(),loadLivePresence()]);
+ drawCompanyPerformance();
+});
 function renderCompanies(companies){
  companyCache=Array.isArray(companies)?companies:[];
  renderRoomCompanyOptions();
@@ -319,7 +362,7 @@ function renderCompanies(companies){
  $("activeCount").textContent=companyCache.filter(c=>c.status==="active").length;
  $("pendingCount").textContent=companyCache.filter(c=>c.status==="pending").length;
  $("suspendedCount").textContent=companyCache.filter(c=>c.status==="suspended").length;
- drawCompanyList();
+ drawCompanyList();drawCompanyPerformance();
 }
 function drawCompanyList(){
  const term=($("companySearch")?.value||"").trim().toLowerCase();
@@ -439,7 +482,7 @@ function drawRooms(){
 async function loadRooms(){
  if(!ownerReady)return;
  $("roomList").textContent="Loading rooms…";
- try{const result=await withTimeout(httpsCallable(functions,"listCompanyRooms")({}),12000,"Room directory took too long to respond.");roomCache=result.data?.rooms||[];drawRooms();}
+ try{const result=await withTimeout(httpsCallable(functions,"listCompanyRooms")({}),12000,"Room directory took too long to respond.");roomCache=result.data?.rooms||[];drawRooms();drawCompanyPerformance();}
  catch(e){$("roomList").textContent="Room directory unavailable. Deploy the updated Firebase Functions, then refresh.";}
 }
 async function saveRoom(room,changes){
@@ -586,7 +629,7 @@ async function loadUsers(){
  $("userList").textContent="Loading user directory…";
  try{
   const result=await withTimeout(httpsCallable(functions,"listPlatformUsers")({}),12000,"User directory took too long to respond.");
-  userCache=result.data?.users||[];drawUsers();drawCompanyList();
+  userCache=result.data?.users||[];drawUsers();drawCompanyList();drawCompanyPerformance();
  }catch(e){const code=e?.code||"unknown";const detail=e?.message||"No error details returned";$("userList").textContent="Could not load staff directory ("+code+"): "+detail+" — check that the latest Firebase Functions are deployed, then tap Refresh users.";}
 }
 const labels={
@@ -635,7 +678,7 @@ async function loadAuditLogs(){
  const target=$("auditList");target.textContent="Loading activity…";
  try{
   const result=await withTimeout(httpsCallable(functions,"listPlatformAuditLogs")({}),12000,"Activity log took too long to respond.");
-  auditCache=result.data?.logs||[];renderAuditCompanyFilter();drawAuditLogs();
+  auditCache=result.data?.logs||[];renderAuditCompanyFilter();drawAuditLogs();drawCompanyPerformance();
  }catch(e){target.textContent="Activity log unavailable ("+(e?.code||e?.message||"unknown error")+"). Deploy the updated Firebase Functions, then refresh.";throw e;}
 }
 $("auditSearch")?.addEventListener("input",drawAuditLogs);
@@ -651,7 +694,7 @@ async function loadLivePresence(){
  const target=$("presenceList");target.textContent="Checking active sessions…";
  try{
   const result=await withTimeout(httpsCallable(functions,"listLiveStaffPresence")({}),12000,"Presence request timed out.");
-  const sessions=result.data?.sessions||[],online=sessions.filter(x=>x.status==="online");
+  const sessions=result.data?.sessions||[],online=sessions.filter(x=>x.status==="online");presenceCache=sessions;drawCompanyPerformance();
   $("liveCount").textContent=online.length+" ONLINE";
   target.replaceChildren();
   if(!sessions.length){target.textContent="No staff sessions have checked in yet.";return;}

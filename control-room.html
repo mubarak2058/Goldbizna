@@ -583,6 +583,16 @@ async function loadUsers(){
   userCache=result.data?.users||[];drawUsers();
  }catch(e){const code=e?.code||"unknown";const detail=e?.message||"No error details returned";$("userList").textContent="Could not load staff directory ("+code+"): "+detail+" — check that the latest Firebase Functions are deployed, then tap Refresh users.";}
 }
+const labels={
+ "company.created":"Company created",
+ "company.status_changed":"Company status changed",
+ "company.workspace_updated":"Company workspace updated",
+ "membership.updated":"Staff membership updated",
+ "room.created":"Company room created",
+ "room.updated":"Company room updated",
+ "company.subscription_updated":"Company subscription updated",
+ "company.invitation_created":"Company invitation created"
+};
 let auditCache=[];
 function renderAuditCompanyFilter(){
  const select=$("auditCompanyFilter");if(!select)return;

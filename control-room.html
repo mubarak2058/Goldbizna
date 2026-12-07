@@ -337,7 +337,7 @@ function drawCompanyPerformance(){
   const active=members.filter(u=>u.status==="active").length;
   const companyRooms=rooms.filter(r=>r.companyId===company.id);
   const companyActivity=activity.filter(a=>a.companyId===company.id);
-  const online=presenceCache.filter(p=>p.companyId===company.id&&p.status==="online").length;
+  const online=presenceCache.filter(p=>p.status==="online"&&members.some(m=>m.uid&&m.uid===p.uid)).length;
   const row=document.createElement("div");row.className="company";
   const info=document.createElement("div");info.style.flex="1";info.style.minWidth="0";
   const title=document.createElement("b");title.textContent=safe(company.name)||"Unnamed company";

@@ -130,7 +130,7 @@
   <div class="muted" style="margin-top:9px">Creates a Firebase Authentication account when needed and a pending company invitation. Share the private password-setup and email-verification links below directly with the invited person. Email delivery is not configured automatically. Never share an owner's password.</div>
   <div id="userInviteLinks" class="notice hidden" style="margin-top:12px;overflow-wrap:anywhere"><strong>Private staff setup links</strong><div id="userInviteLinkItems"></div><div class="muted" style="margin-top:8px">Send these links only to the invited email owner. They must set a password, verify the email, sign in, then accept the company invitation. Treat these links like temporary credentials.</div></div>
  </div>
- <div class="user-tools"><input id="userSearch" type="search" placeholder="Search email, user ID or company ID…"><select id="userFilter"><option value="all">All membership statuses</option><option value="active">Active</option><option value="invitation_pending">Invitation pending</option><option value="suspended">Suspended</option></select></div>
+ <div class="user-tools"><input id="userSearch" type="search" placeholder="Search email, user ID or company ID…"><select id="userCompanyFilter"><option value="all">All companies</option></select><select id="userFilter"><option value="all">All membership statuses</option><option value="active">Active</option><option value="invitation_pending">Invitation pending</option><option value="suspended">Suspended</option><option value="cancelled">Cancelled</option></select></div>
  <div class="muted" id="userCount" style="margin-bottom:9px">User directory</div>
  <div id="userList" class="audit-list"><div class="muted">Sign in to load users.</div></div>
  <div class="muted" style="margin-top:10px">Only an active company administrator can change memberships in their own company. You cannot change your own membership.</div>
@@ -312,6 +312,7 @@ function renderCompanies(companies){
  companyCache=Array.isArray(companies)?companies:[];
  renderRoomCompanyOptions();
  renderNewUserCompanyOptions();
+ renderUserCompanyFilter();
  $("companyCount").textContent=companyCache.length;
  $("activeCount").textContent=companyCache.filter(c=>c.status==="active").length;
  $("pendingCount").textContent=companyCache.filter(c=>c.status==="pending").length;
@@ -473,6 +474,13 @@ function showControlRoomInviteLinks(data){
  }
  panel.classList.remove("hidden");
 }
+function renderUserCompanyFilter(){
+ const select=$("userCompanyFilter");if(!select)return;
+ const current=select.value;select.replaceChildren();
+ const all=document.createElement("option");all.value="all";all.textContent="All companies";select.append(all);
+ companyCache.forEach(c=>{const option=document.createElement("option");option.value=c.id;option.textContent=c.name||c.id;select.append(option);});
+ if(current==="all"||companyCache.some(c=>c.id===current))select.value=current;else select.value="all";
+}
 function renderNewUserCompanyOptions(){
  const select=$("newUserCompany");if(!select)return;
  const current=select.value;select.replaceChildren();
@@ -497,8 +505,9 @@ let userCache=[];
 function drawUsers(){
  const term=($("userSearch").value||"").trim().toLowerCase();
  const status=$("userFilter").value||"all";
+ const companyId=$("userCompanyFilter")?.value||"all";
  const rows=userCache.filter(u=>{
-  const matches=status==="all"||u.status===status;
+  const matches=(status==="all"||u.status===status)&&(companyId==="all"||u.companyId===companyId);
   const hay=[u.email,u.uid,u.companyId,u.role,u.status].join(" ").toLowerCase();
   return matches&&hay.includes(term);
  });
@@ -509,7 +518,7 @@ function drawUsers(){
   const item=document.createElement("div");item.className="user-row";
   const info=document.createElement("div");info.style.flex="1";info.style.minWidth="0";
   const name=document.createElement("b");name.textContent=u.email||"Email not available";
-  const details=document.createElement("small");details.textContent=["User ID: "+(u.uid||"Invitation not accepted"),"Company: "+(u.companyId||"—")].join(" · ");
+  const details=document.createElement("small");const company=companyCache.find(c=>c.id===u.companyId);details.textContent=["User ID: "+(u.uid||"Invitation not accepted"),"Company: "+(company?.name||u.companyId||"—")].join(" · ");
   const controls=document.createElement("div");controls.className="user-controls";
   const roleSelect=document.createElement("select");
   for(const [value,label] of [["company_admin","Company admin"],["manager","Manager"],["staff","Staff"],["viewer","Viewer"]]){
@@ -679,7 +688,7 @@ if(run!==verificationRun)return;
 ownerReady=true;$("ownerName").textContent="Signed-in user";$("platformStatus").textContent="Owner verified";$("platformNote").textContent="Firebase Authentication session is active";$("healthAuth").textContent="PASS";$("healthAuth").style.borderColor="#276b50";message("Owner verified. Running live service checks…","good");$("diagnostic").textContent="Authentication is ready. Testing deployed backend endpoints and Firestore access.";const panels=await Promise.allSettled([loadCompanies(),loadUsers(),loadAuditLogs(),loadRooms(),loadLivePresence(),loadMpesaAlerts(),loadPlatformSyncOverview()]);if(run!==verificationRun)return;const checks=await runHealthDiagnostics();if(run!==verificationRun)return;const failed=checks.filter(x=>!x.ok).length;$("platformStatus").textContent=failed?"Needs attention":"Connected";$("platformNote").textContent=failed?failed+" live service check(s) failed":"Live backend and Firestore checks passed";message(failed?"Owner session is connected. The diagnostic panel shows the exact failing services.":"Master Control connected. All tested live services are responding.","good");$("diagnostic").textContent=failed?failed+" live check(s) failed. See the diagnostic details below for the exact error codes.":"Authentication, Cloud Functions and Firestore owner access passed. App Check and backup remain separately unverified.";}catch(e){if(run!==verificationRun)return;ownerReady=false;$("ownerName").textContent="Check connection";$("platformStatus").textContent="Limited";$("platformNote").textContent="Verification or server response delayed";message("Master Control is still open, but verification did not finish: "+(e.message||e.code||"Unknown error"),"bad");$("diagnostic").textContent="Try Refresh data when your connection is stable.";}}
 $("companyForm").addEventListener("submit",async e=>{e.preventDefault();if(!requireOwnerAction("Creating a pending company"))return;const payload={name:$("companyName").value.trim(),legalName:$("legalName").value.trim(),adminEmail:$("adminEmail").value.trim(),phone:$("phone").value.trim(),companyUrl:$("companyUrl").value.trim(),country:$("country").value.trim()||"Kenya",currency:$("currency").value};if(!payload.name||!payload.adminEmail){message("Company name and admin email are required.","bad");return;}if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}busy=true;$("createBtn").disabled=true;$("createBtn").textContent="Creating…";try{const result=await httpsCallable(functions,"createCompany")(payload);message("Company created in pending status. ID: "+result.data.companyId,"good");$("companyForm").reset();$("country").value="Kenya";await loadCompanies();await loadUsers();await loadAuditLogs();}catch(e){message("Company creation failed: "+(e.message||e.code||"Check that the updated Firebase Functions have been deployed."),"bad");}finally{busy=false;$("createBtn").disabled=false;$("createBtn").textContent="Create pending company";}});
 $("refreshPlatformSync").onclick=()=>loadPlatformSyncOverview().catch(()=>{});
-$("refreshPresence").onclick=loadLivePresence;$("refreshMpesaAlerts").onclick=loadMpesaAlerts;$("enableAlarm").onclick=()=>{alarmSoundEnabled=!alarmSoundEnabled;$("enableAlarm").textContent=alarmSoundEnabled?"Sound alarm enabled ✓":"Enable sound alarm";if(alarmSoundEnabled)beepAlarm()};$("refreshUsers").onclick=loadUsers;$("userSearch").addEventListener("input",drawUsers);$("userFilter").addEventListener("change",drawUsers);$("refreshAudit").onclick=loadAuditLogs;$("companySearch").addEventListener("input",drawCompanyList);$("companyFilter").addEventListener("change",drawCompanyList);
+$("refreshPresence").onclick=loadLivePresence;$("refreshMpesaAlerts").onclick=loadMpesaAlerts;$("enableAlarm").onclick=()=>{alarmSoundEnabled=!alarmSoundEnabled;$("enableAlarm").textContent=alarmSoundEnabled?"Sound alarm enabled ✓":"Enable sound alarm";if(alarmSoundEnabled)beepAlarm()};$("refreshUsers").onclick=loadUsers;$("userSearch").addEventListener("input",drawUsers);$("userFilter").addEventListener("change",drawUsers);$("userCompanyFilter").addEventListener("change",drawUsers);$("refreshAudit").onclick=loadAuditLogs;$("companySearch").addEventListener("input",drawCompanyList);$("companyFilter").addEventListener("change",drawCompanyList);
 $("oneTapRepair").onclick=runOneTapRepair;
 $("refresh").onclick=async()=>{network();if(ownerReady){try{await loadCompanies();await loadUsers();await loadAuditLogs();await loadRooms();await loadLivePresence();await loadMpesaAlerts();await loadPlatformSyncOverview();message("Company, user, room, presence, payment-security and sync data refreshed.","good");}catch(e){message("Refresh failed: "+(e.message||e.code),"bad");}}else if(auth.currentUser){await verify(auth.currentUser);}};
 $("reload").onclick=()=>location.reload();$("softRefresh").onclick=()=>location.reload();$("hardReload").onclick=()=>location.reload();$("checkNetwork").onclick=()=>{network();$("diagnostic").textContent=navigator.onLine?"Network available. Firebase and backend status are verified separately.":"Device is offline; reconnect and retry.";};$("backHome").onclick=()=>location.href="index.html";window.addEventListener("online",network);window.addEventListener("offline",network);

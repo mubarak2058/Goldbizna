@@ -345,7 +345,13 @@ function drawCompanyPerformance(){
   details.textContent="Status: "+safe(company.status||"unknown").toUpperCase()+" · Staff/invitations: "+members.length+" · Active staff: "+active+" · Online now: "+online+" · Rooms: "+companyRooms.length+" · Activity records: "+companyActivity.length;
   info.append(title,details);
   const status=document.createElement("span");status.className="tag";status.textContent=safe(company.status||"unknown").toUpperCase();
-  row.append(info,status);target.append(row);
+  const actions=document.createElement("div");actions.style.cssText="display:flex;flex-wrap:wrap;gap:6px;align-items:center";
+  [["Open POS","pos.html"],["Inventory","inventory.html"],["Sales history","sales.html"]].forEach(([label,page])=>{
+   const url=new URL(page,location.href);url.searchParams.set("companyId",company.id);
+   const link=document.createElement("a");link.href=url.href;link.textContent=label;link.style.cssText="display:inline-block;padding:6px 9px;border:1px solid #c90024;border-radius:6px;color:#c90024;text-decoration:none;font-size:11px;font-weight:800";
+   actions.append(link);
+  });
+  row.append(info,status,actions);target.append(row);
  }
 }
 $("refreshPerformance")?.addEventListener("click",async()=>{

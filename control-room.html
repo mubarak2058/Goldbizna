@@ -323,7 +323,7 @@ function drawCompanyList(){
  const status=$("companyFilter")?.value||"all";
  const filtered=companyCache.filter(c=>{
   const matchesStatus=status==="all"||c.status===status;
-  const hay=[c.name,c.adminEmail,c.phone,c.legalName,c.country,c.companyUrl].map(safe).join(" ").toLowerCase();
+  const hay=[c.name,c.adminEmail,c.phone,c.legalName,c.country,c.companyUrl,c.id].map(safe).join(" ").toLowerCase();
   return matchesStatus&&hay.includes(term);
  });
  const list=$("companyList");list.replaceChildren();
@@ -331,9 +331,27 @@ function drawCompanyList(){
  if(!filtered.length){const p=document.createElement("div");p.className="muted";p.textContent=companyCache.length?"No companies match your search or filter.":"No companies registered yet. Use the form to create the first company.";list.append(p);return;}
  for(const c of filtered){
   const row=document.createElement("div");row.className="company";
-  const info=document.createElement("div");const name=document.createElement("b");name.textContent=safe(c.name)||"Unnamed company";
+  const info=document.createElement("div");info.style.flex="1";info.style.minWidth="0";
+  const name=document.createElement("b");name.textContent=safe(c.name)||"Unnamed company";info.append(name);
+  const summary=document.createElement("small");
+  summary.textContent=[safe(c.adminEmail)||"No admin email",safe(c.phone)||"No phone",safe(c.country)||"Country not set",safe(c.currency)||"Currency not set"].join(" · ");
+  info.append(summary);
   if(c.companyUrl){try{const link=new URL(c.companyUrl);if(link.protocol==="https:"){const open=document.createElement("a");open.href=link.href;open.target="_blank";open.rel="noopener noreferrer";open.textContent="Open company link ↗";open.style.cssText="display:inline-block;margin-top:7px;color:#c90024;font-weight:800;font-size:12px;overflow-wrap:anywhere";info.append(open);}}catch(_){}}
+  const details=document.createElement("div");details.className="muted";details.hidden=true;details.style.cssText="margin-top:8px;padding:9px;border-left:3px solid #c90024;background:#fff7f8;overflow-wrap:anywhere";
+  const created=c.createdAt?.toDate?.()?.toLocaleString?.()||c.createdAt||"Not available";
+  const subscription=c.subscription||{};
+  details.textContent=[
+   "Company ID: "+safe(c.id),
+   "Legal name: "+(safe(c.legalName)||"Not set"),
+   "Administrator: "+(safe(c.adminEmail)||"Not set"),
+   "Phone: "+(safe(c.phone)||"Not set"),
+   "Country / currency: "+(safe(c.country)||"Not set")+" / "+(safe(c.currency)||"Not set"),
+   "Plan: "+(safe(c.plan)||"free")+" · Subscription: "+(safe(subscription.status)||"Not set"),
+   "Created: "+String(created)
+  ].join("\n");
+  details.style.whiteSpace="pre-wrap";info.append(details);
   const actions=document.createElement("div");actions.className="company-actions";
+  const view=document.createElement("button");view.className="btn";view.textContent="View details";view.onclick=()=>{details.hidden=!details.hidden;view.textContent=details.hidden?"View details":"Hide details";};actions.append(view);
   const edit=document.createElement("button");edit.className="btn";edit.textContent="Workspace & branding";edit.onclick=()=>openWorkspaceEditor(c);actions.append(edit);
   const statusTag=document.createElement("span");statusTag.className="tag";statusTag.textContent=safe(c.status||"unknown").toUpperCase();actions.append(statusTag);
   if(c.status!=="active"){const activate=document.createElement("button");activate.className="btn gold";activate.textContent="Activate";activate.onclick=()=>changeStatus(c.id,"active");actions.append(activate);}

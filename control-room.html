@@ -734,8 +734,8 @@ $("companyForm").addEventListener("submit",async e=>{
   currency:$("currency").value
  };
  if(payload.name.length<2||!payload.adminEmail){message("Enter a company name and administrator email address.","bad");return;}
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(payload.adminEmail)){message("Enter a valid administrator email address.","bad");return;}
- if(payload.companyUrl&&!/^https:\\/\\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.adminEmail)){message("Enter a valid administrator email address.","bad");return;}
+ if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}
  busy=true;
  const button=$("createBtn");
  button.disabled=true;button.textContent="Saving company…";

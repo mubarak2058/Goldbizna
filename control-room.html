@@ -103,6 +103,18 @@
 </div>
 <div class="muted" id="healthDetails" style="margin-top:10px">Live diagnostics will run after owner verification. App Check and backup are reported separately because this page cannot safely prove their configuration.</div><div class="muted" id="oneTapResults" style="margin-top:12px;white-space:pre-wrap">One-tap audit has not been run yet.</div></div>
 </section>
+<section class="panel" style="margin-top:13px" id="platformSyncPanel">
+ <div class="panelhead"><div><h2>Offline devices & sync control</h2><div class="muted">Monitor registered terminals, queued operations and data conflicts across companies</div></div><button class="btn" id="refreshPlatformSync" type="button">↻ Refresh sync</button></div>
+ <div class="grid" style="margin:10px 0">
+  <div class="card"><div class="muted">Online terminals</div><div class="metric" id="syncOnlineCount">—</div></div>
+  <div class="card"><div class="muted">Pending operations</div><div class="metric" id="syncQueueCount">—</div></div>
+  <div class="card"><div class="muted">Open conflicts</div><div class="metric" id="syncConflictCount">—</div></div>
+ </div>
+ <div class="muted" id="syncSampledAt">Sync overview has not been loaded.</div>
+ <h3 style="margin:16px 0 8px">Registered devices</h3><div class="audit-list" id="platformTerminalList"><div class="muted">Owner sign-in required.</div></div>
+ <h3 style="margin:16px 0 8px">Conflict review queue</h3><div class="audit-list" id="platformConflictList"><div class="muted">Owner sign-in required.</div></div>
+ <div class="muted" style="margin-top:10px">Reviewing a conflict only marks it as reviewed. It does not overwrite, merge or delete either version of business data.</div>
+</section>
 <section class="panel" style="margin-top:13px">
  <div class="panelhead"><div><h2>Platform user management</h2><div class="muted">Recent company memberships, roles and invitation status</div></div><button class="btn" id="refreshUsers">↻ Refresh users</button></div>
  <div class="workspace-editor" style="margin:0 0 13px">
@@ -210,7 +222,8 @@ async function runOneTapRepair(){
    ["Activity log",loadAuditLogs],
    ["Company rooms",loadRooms],
    ["Live staff monitor",loadLivePresence],
-   ["M-Pesa duplicate alerts",loadMpesaAlerts]
+   ["M-Pesa duplicate alerts",loadMpesaAlerts],
+   ["Offline device and sync overview",loadPlatformSyncOverview]
   ];
   lines.push("LIVE CONTROL ROOM DATA");
   const dataResults=await Promise.all(dataTasks.map(async([label,fn])=>{
@@ -236,6 +249,58 @@ async function runOneTapRepair(){
   message("One-tap audit did not complete.","bad");
  }finally{
   busy=false;button.disabled=false;button.textContent="⚡ ONE-TAP SYSTEM CHECK";
+ }
+}
+let platformSyncCache={terminals:[],queue:[],conflicts:[]};
+function syncDate(value){if(!value)return "Not reported";const d=new Date(value);return Number.isNaN(d.getTime())?"Unknown":d.toLocaleString();}
+function drawPlatformSync(){
+ const online=platformSyncCache.terminals.filter(x=>x.status==="online");
+ const pending=platformSyncCache.queue.filter(x=>x.status==="pending");
+ const conflicts=platformSyncCache.conflicts.filter(x=>x.status!=="reviewed");
+ $("syncOnlineCount").textContent=online.length;
+ $("syncQueueCount").textContent=pending.length;
+ $("syncConflictCount").textContent=conflicts.length;
+ const terminalList=$("platformTerminalList");terminalList.replaceChildren();
+ if(!platformSyncCache.terminals.length)terminalList.textContent="No POS terminals have registered for multi-company sync yet.";
+ for(const terminal of platformSyncCache.terminals){
+  const row=document.createElement("div");row.className="audit-item";
+  const info=document.createElement("div"),title=document.createElement("b"),detail=document.createElement("small");
+  title.textContent=(terminal.status==="online"?"● ONLINE · ":"○ OFFLINE · ")+(terminal.label||"POS terminal");
+  detail.textContent=[terminal.companyName||terminal.companyId||"Company not set",terminal.branchId?"Branch "+terminal.branchId:"",terminal.device||"Device unknown",terminal.page||"POS",Number(terminal.pendingCount||0)+" pending on device","Last seen "+syncDate(terminal.lastSeenAt)].filter(Boolean).join(" · ");
+  info.append(title,detail);row.append(info);terminalList.append(row);
+ }
+ const conflictList=$("platformConflictList");conflictList.replaceChildren();
+ if(!conflicts.length)conflictList.textContent="No open sync conflicts. Great!";
+ for(const conflict of conflicts){
+  const row=document.createElement("div");row.className="audit-item";
+  const info=document.createElement("div"),title=document.createElement("b"),detail=document.createElement("small");
+  title.textContent="Conflict · "+(conflict.entityType||"record")+" · "+(conflict.entityId||conflict.operationId||conflict.id);
+  detail.textContent=["Company "+(conflict.companyId||"unknown"),conflict.branchId?"Branch "+conflict.branchId:"",conflict.terminalId?"Device "+conflict.terminalId:"","Detected "+syncDate(conflict.createdAt)].filter(Boolean).join(" · ");
+  const review=document.createElement("button");review.className="btn";review.textContent="Mark reviewed";
+  review.onclick=async()=>{
+   if(!requireOwnerAction("Reviewing a sync conflict"))return;
+   if(!confirm("Mark this conflict as reviewed? No business record will be changed."))return;
+   review.disabled=true;
+   try{await withTimeout(httpsCallable(functions,"markSyncConflictReviewed")({companyId:conflict.companyId,conflictId:conflict.id}),15000,"Conflict review timed out.");message("Conflict marked as reviewed. No data was overwritten.","good");await loadPlatformSyncOverview();}
+   catch(error){review.disabled=false;message("Could not review conflict: "+(error?.message||error?.code||"Unknown error"),"bad");}
+  };
+  row.append(info,review);conflictList.append(row);
+ }
+}
+async function loadPlatformSyncOverview(){
+ if(!ownerReady)return;
+ $("platformTerminalList").textContent="Loading device records…";
+ $("platformConflictList").textContent="Loading conflict queue…";
+ try{
+  const result=await withTimeout(httpsCallable(functions,"listPlatformSyncOverview")({}),15000,"Platform sync overview timed out.");
+  platformSyncCache={terminals:result.data?.terminals||[],queue:result.data?.queue||[],conflicts:result.data?.conflicts||[]};
+  $("syncSampledAt").textContent="Last checked: "+syncDate(result.data?.sampledAt);
+  drawPlatformSync();
+ }catch(error){
+  $("platformTerminalList").textContent="Device monitor unavailable: "+(error?.code||error?.message||"Unknown error")+". The backend function must be deployed.";
+  $("platformConflictList").textContent="Conflict queue unavailable.";
+  $("syncOnlineCount").textContent="—";$("syncQueueCount").textContent="—";$("syncConflictCount").textContent="—";
+  throw error;
  }
 }
 function companyScopedUrl(value,companyId){
@@ -594,9 +659,10 @@ async function verify(user){
 if(run!==verificationRun)return;
 ownerReady=true;$("ownerName").textContent="Signed-in user";$("platformStatus").textContent="Owner verified";$("platformNote").textContent="Firebase Authentication session is active";$("healthAuth").textContent="PASS";$("healthAuth").style.borderColor="#276b50";message("Owner verified. Running live service checks…","good");$("diagnostic").textContent="Authentication is ready. Testing deployed backend endpoints and Firestore access.";const panels=await Promise.allSettled([loadCompanies(),loadUsers(),loadAuditLogs(),loadRooms(),loadLivePresence(),loadMpesaAlerts()]);if(run!==verificationRun)return;const checks=await runHealthDiagnostics();if(run!==verificationRun)return;const failed=checks.filter(x=>!x.ok).length;$("platformStatus").textContent=failed?"Needs attention":"Connected";$("platformNote").textContent=failed?failed+" live service check(s) failed":"Live backend and Firestore checks passed";message(failed?"Owner session is connected. The diagnostic panel shows the exact failing services.":"Master Control connected. All tested live services are responding.","good");$("diagnostic").textContent=failed?failed+" live check(s) failed. See the diagnostic details below for the exact error codes.":"Authentication, Cloud Functions and Firestore owner access passed. App Check and backup remain separately unverified.";}catch(e){if(run!==verificationRun)return;ownerReady=false;$("ownerName").textContent="Check connection";$("platformStatus").textContent="Limited";$("platformNote").textContent="Verification or server response delayed";message("Master Control is still open, but verification did not finish: "+(e.message||e.code||"Unknown error"),"bad");$("diagnostic").textContent="Try Refresh data when your connection is stable.";}}
 $("companyForm").addEventListener("submit",async e=>{e.preventDefault();if(!requireOwnerAction("Creating a pending company"))return;const payload={name:$("companyName").value.trim(),legalName:$("legalName").value.trim(),adminEmail:$("adminEmail").value.trim(),phone:$("phone").value.trim(),companyUrl:$("companyUrl").value.trim(),country:$("country").value.trim()||"Kenya",currency:$("currency").value};if(!payload.name||!payload.adminEmail){message("Company name and admin email are required.","bad");return;}if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}busy=true;$("createBtn").disabled=true;$("createBtn").textContent="Creating…";try{const result=await httpsCallable(functions,"createCompany")(payload);message("Company created in pending status. ID: "+result.data.companyId,"good");$("companyForm").reset();$("country").value="Kenya";await loadCompanies();await loadUsers();await loadAuditLogs();}catch(e){message("Company creation failed: "+(e.message||e.code||"Check that the updated Firebase Functions have been deployed."),"bad");}finally{busy=false;$("createBtn").disabled=false;$("createBtn").textContent="Create pending company";}});
+$("refreshPlatformSync").onclick=()=>loadPlatformSyncOverview().catch(()=>{});
 $("refreshPresence").onclick=loadLivePresence;$("refreshMpesaAlerts").onclick=loadMpesaAlerts;$("enableAlarm").onclick=()=>{alarmSoundEnabled=!alarmSoundEnabled;$("enableAlarm").textContent=alarmSoundEnabled?"Sound alarm enabled ✓":"Enable sound alarm";if(alarmSoundEnabled)beepAlarm()};$("refreshUsers").onclick=loadUsers;$("userSearch").addEventListener("input",drawUsers);$("userFilter").addEventListener("change",drawUsers);$("refreshAudit").onclick=loadAuditLogs;$("companySearch").addEventListener("input",drawCompanyList);$("companyFilter").addEventListener("change",drawCompanyList);
 $("oneTapRepair").onclick=runOneTapRepair;
-$("refresh").onclick=async()=>{network();if(ownerReady){try{await loadCompanies();await loadUsers();await loadAuditLogs();await loadRooms();await loadLivePresence();await loadMpesaAlerts();message("Company, user, room, presence and payment-security data refreshed.","good");}catch(e){message("Refresh failed: "+(e.message||e.code),"bad");}}else if(auth.currentUser){await verify(auth.currentUser);}};
+$("refresh").onclick=async()=>{network();if(ownerReady){try{await loadCompanies();await loadUsers();await loadAuditLogs();await loadRooms();await loadLivePresence();await loadMpesaAlerts();await loadPlatformSyncOverview();message("Company, user, room, presence, payment-security and sync data refreshed.","good");}catch(e){message("Refresh failed: "+(e.message||e.code),"bad");}}else if(auth.currentUser){await verify(auth.currentUser);}};
 $("reload").onclick=()=>location.reload();$("softRefresh").onclick=()=>location.reload();$("hardReload").onclick=()=>location.reload();$("checkNetwork").onclick=()=>{network();$("diagnostic").textContent=navigator.onLine?"Network available. Firebase and backend status are verified separately.":"Device is offline; reconnect and retry.";};$("backHome").onclick=()=>location.href="index.html";window.addEventListener("online",network);window.addEventListener("offline",network);
 let lastAuthState="__not_checked__";onAuthStateChanged(auth,user=>{const state=user?.uid||"__signed_out__";if(state===lastAuthState)return;lastAuthState=state;verify(user).catch(error=>{ownerReady=false;$("platformStatus").textContent="Auth error";$("platformNote").textContent=error?.message||"Authentication listener failed";message("Could not verify the Firebase session: "+(error?.message||"Unknown authentication error"),"bad");$("diagnostic").textContent="Firebase Authentication listener error. Check the browser connection and sign-in session.";});},error=>{ownerReady=false;$("platformStatus").textContent="Auth error";$("platformNote").textContent=error?.message||"Firebase Authentication unavailable";message("Firebase Authentication could not start: "+(error?.message||"Unknown error"),"bad");$("diagnostic").textContent="The Firebase Authentication listener failed before owner verification.";});if(typeof auth.authStateReady==="function"){withTimeout(auth.authStateReady(),10000,"Firebase sign-in state took too long to restore.").then(()=>{if(lastAuthState==="__not_checked__"){lastAuthState=auth.currentUser?.uid||"__signed_out__";verify(auth.currentUser).catch(error=>{ownerReady=false;message("Owner verification failed: "+(error?.message||"Unknown error"),"bad");$("diagnostic").textContent=error?.message||"Owner verification failed.";});}}).catch(error=>{if(lastAuthState==="__not_checked__"){$("platformStatus").textContent="Auth timeout";$("platformNote").textContent="Firebase session restore timed out";message(error.message||"Firebase session restore timed out.","bad");$("diagnostic").textContent="The page loaded, but Firebase did not restore the saved sign-in session within 10 seconds. Reload after checking your connection.";}});}
 setInterval(()=>{if(ownerReady){loadLivePresence();loadMpesaAlerts();}},30000);

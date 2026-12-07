@@ -721,7 +721,48 @@ async function verify(user){
   $("ownerEmail").textContent=user.email||user.uid;$("ownerName").textContent="Verifying…";message("Checking your signed-in account…");try{await withTimeout(Promise.resolve(user),10000,"Account verification timed out.");
 if(run!==verificationRun)return;
 ownerReady=true;$("ownerName").textContent="Signed-in user";$("platformStatus").textContent="Owner verified";$("platformNote").textContent="Firebase Authentication session is active";$("healthAuth").textContent="PASS";$("healthAuth").style.borderColor="#276b50";message("Owner verified. Running live service checks…","good");$("diagnostic").textContent="Authentication is ready. Testing deployed backend endpoints and Firestore access.";const panels=await Promise.allSettled([loadCompanies(),loadUsers(),loadAuditLogs(),loadRooms(),loadLivePresence(),loadMpesaAlerts(),loadPlatformSyncOverview()]);if(run!==verificationRun)return;const checks=await runHealthDiagnostics();if(run!==verificationRun)return;const failed=checks.filter(x=>!x.ok).length;$("platformStatus").textContent=failed?"Needs attention":"Connected";$("platformNote").textContent=failed?failed+" live service check(s) failed":"Live backend and Firestore checks passed";message(failed?"Owner session is connected. The diagnostic panel shows the exact failing services.":"Master Control connected. All tested live services are responding.","good");$("diagnostic").textContent=failed?failed+" live check(s) failed. See the diagnostic details below for the exact error codes.":"Authentication, Cloud Functions and Firestore owner access passed. App Check and backup remain separately unverified.";}catch(e){if(run!==verificationRun)return;ownerReady=false;$("ownerName").textContent="Check connection";$("platformStatus").textContent="Limited";$("platformNote").textContent="Verification or server response delayed";message("Master Control is still open, but verification did not finish: "+(e.message||e.code||"Unknown error"),"bad");$("diagnostic").textContent="Try Refresh data when your connection is stable.";}}
-$("companyForm").addEventListener("submit",async e=>{e.preventDefault();if(!requireOwnerAction("Creating a pending company"))return;const payload={name:$("companyName").value.trim(),legalName:$("legalName").value.trim(),adminEmail:$("adminEmail").value.trim(),phone:$("phone").value.trim(),companyUrl:$("companyUrl").value.trim(),country:$("country").value.trim()||"Kenya",currency:$("currency").value};if(!payload.name||!payload.adminEmail){message("Company name and admin email are required.","bad");return;}if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}busy=true;$("createBtn").disabled=true;$("createBtn").textContent="Creating…";try{const result=await httpsCallable(functions,"createCompany")(payload);message("Company created in pending status. ID: "+result.data.companyId,"good");$("companyForm").reset();$("country").value="Kenya";await loadCompanies();await loadUsers();await loadAuditLogs();}catch(e){message("Company creation failed: "+(e.message||e.code||"Check that the updated Firebase Functions have been deployed."),"bad");}finally{busy=false;$("createBtn").disabled=false;$("createBtn").textContent="Create pending company";}});
+$("companyForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!requireOwnerAction("Creating a pending company"))return;
+ const payload={
+  name:$("companyName").value.trim(),
+  legalName:$("legalName").value.trim(),
+  adminEmail:$("adminEmail").value.trim().toLowerCase(),
+  phone:$("phone").value.trim(),
+  companyUrl:$("companyUrl").value.trim(),
+  country:$("country").value.trim()||"Kenya",
+  currency:$("currency").value
+ };
+ if(payload.name.length<2||!payload.adminEmail){message("Enter a company name and administrator email address.","bad");return;}
+ if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(payload.adminEmail)){message("Enter a valid administrator email address.","bad");return;}
+ if(payload.companyUrl&&!/^https:\\/\\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}
+ busy=true;
+ const button=$("createBtn");
+ button.disabled=true;button.textContent="Saving company…";
+ try{
+  const result=await withTimeout(httpsCallable(functions,"createCompany")(payload),20000,"Company save request timed out. Check the company registry before retrying.");
+  const companyId=result.data?.companyId;
+  if(!companyId)throw new Error("The server response did not include a company ID. Check the company registry before submitting again.");
+  $("companyForm").reset();$("country").value="Kenya";
+  message("COMPANY SAVED · Pending approval · Company ID: "+companyId,"good");
+  button.textContent="Saved ✓";
+  const refreshTasks=[["company list",loadCompanies],["staff directory",loadUsers],["activity log",loadAuditLogs]];
+  const refreshResults=await Promise.allSettled(refreshTasks.map(([,fn])=>fn()));
+  const failed=refreshResults.map((item,index)=>item.status==="rejected"?refreshTasks[index][0]:null).filter(Boolean);
+  if(failed.length){
+   message("Company was saved successfully (ID: "+companyId+"). However, "+failed.join(", ")+" could not refresh. Use Refresh data; do not submit the same company again.","bad");
+  }else{
+   message("Company saved successfully in pending status. ID: "+companyId,"good");
+  }
+ }catch(error){
+  const code=error?.code||"";
+  const detail=error?.message||"Unknown error";
+  const deploymentBlocked=["functions/not-found","functions/unavailable","functions/failed-precondition"].includes(code);
+  message("Company was not confirmed as saved ("+(code||"request error")+"): "+detail+(deploymentBlocked?" The createCompany backend may be missing or blocked from deployment. Check Firebase Functions status before retrying.":""),"bad");
+ }finally{
+  busy=false;button.disabled=false;button.textContent="Create pending company";
+ }
+});
 $("refreshPlatformSync").onclick=()=>loadPlatformSyncOverview().catch(()=>{});
 $("refreshPresence").onclick=loadLivePresence;$("refreshMpesaAlerts").onclick=loadMpesaAlerts;$("enableAlarm").onclick=()=>{alarmSoundEnabled=!alarmSoundEnabled;$("enableAlarm").textContent=alarmSoundEnabled?"Sound alarm enabled ✓":"Enable sound alarm";if(alarmSoundEnabled)beepAlarm()};$("refreshUsers").onclick=loadUsers;$("userSearch").addEventListener("input",drawUsers);$("userFilter").addEventListener("change",drawUsers);$("userCompanyFilter").addEventListener("change",drawUsers);$("refreshAudit").onclick=loadAuditLogs;$("companySearch").addEventListener("input",drawCompanyList);$("companyFilter").addEventListener("change",drawCompanyList);
 $("oneTapRepair").onclick=runOneTapRepair;

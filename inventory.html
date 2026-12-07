@@ -64,9 +64,11 @@ body{background:#f5f7f6;color:#222;overflow-x:hidden}
 
 <script type="module">
 import { db } from "./firebase.js";
-import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
 const inventoryRef=collection(db,"inventory");
+const companyId=new URLSearchParams(location.search).get("companyId")||"";
+const inventorySource=companyId?query(inventoryRef,where("companyId","==",companyId)):inventoryRef;
 const $=id=>document.getElementById(id);
 
 let products=[];
@@ -108,7 +110,7 @@ function startInventoryListener(){
   stopInventoryListener();
   setCloudStatus('Loading Firebase inventory...',true);
 
-  unsubscribeInventory=onSnapshot(inventoryRef,snap=>{
+  unsubscribeInventory=onSnapshot(inventorySource,snap=>{
     products=snap.docs.map(d=>({id:d.id,...d.data()}));
     products.sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
     setCloudStatus('☁ Cloud inventory connected',true);
@@ -143,6 +145,7 @@ async function addProduct(){
   try{
     setCloudStatus('Saving product...',true);
     await addDoc(inventoryRef,{
+      ...(companyId?{companyId}:{}),
       name,
       stock,
       costPrice:cost,

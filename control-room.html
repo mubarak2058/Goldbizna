@@ -147,6 +147,8 @@
 </section>
 <section class="panel" style="margin-top:13px">
  <div class="panelhead"><div><h2>Platform activity log</h2><div class="muted">Latest company registrations, status changes and invitations</div></div><button class="btn" id="refreshAudit">↻ Refresh log</button></div>
+ <div class="company-tools" style="margin:14px 0"><input id="auditSearch" type="search" placeholder="Search action, staff email, company or user ID"><select id="auditCompanyFilter"><option value="all">All companies</option></select></div>
+ <div class="muted" id="auditCount" style="margin-bottom:10px">Latest activity</div>
  <div id="auditList" class="audit-list"><div class="muted">Sign in to load platform activity.</div></div>
 </section>
 <footer>MABROUK MASTER CONTROL · Owner-only platform access · Never place service-account keys in browser code.</footer>
@@ -581,24 +583,47 @@ async function loadUsers(){
   userCache=result.data?.users||[];drawUsers();
  }catch(e){const code=e?.code||"unknown";const detail=e?.message||"No error details returned";$("userList").textContent="Could not load staff directory ("+code+"): "+detail+" — check that the latest Firebase Functions are deployed, then tap Refresh users.";}
 }
+let auditCache=[];
+function renderAuditCompanyFilter(){
+ const select=$("auditCompanyFilter");if(!select)return;
+ const current=select.value||"all";select.replaceChildren();
+ const all=document.createElement("option");all.value="all";all.textContent="All companies";select.append(all);
+ companyCache.forEach(c=>{const option=document.createElement("option");option.value=c.id;option.textContent=c.name||c.id;select.append(option);});
+ select.value=current==="all"||companyCache.some(c=>c.id===current)?current:"all";
+}
+function drawAuditLogs(){
+ const target=$("auditList");if(!target)return;
+ const term=($("auditSearch")?.value||"").trim().toLowerCase();
+ const companyId=$("auditCompanyFilter")?.value||"all";
+ const rows=auditCache.filter(log=>{
+  const matchesCompany=companyId==="all"||log.companyId===companyId;
+  const hay=[log.action,log.companyId,log.companyName,log.roomName,log.status,log.plan,log.role,log.email,log.actorUid].join(" ").toLowerCase();
+  return matchesCompany&&hay.includes(term);
+ });
+ target.replaceChildren();
+ $("auditCount").textContent="Showing "+rows.length+" of "+auditCache.length+" recent activity records";
+ if(!rows.length){target.textContent=auditCache.length?"No activity matches these filters.":"No platform activity has been recorded yet.";return;}
+ for(const log of rows){
+  const item=document.createElement("div");item.className="audit-item";
+  const info=document.createElement("div");const title=document.createElement("b");
+  title.textContent=labels[log.action]||log.action||"Platform activity";
+  const detail=document.createElement("small");
+  const company=companyCache.find(c=>c.id===log.companyId);
+  detail.textContent=[log.companyId?"Company: "+(company?.name||log.companyId):"",log.roomName?"Room: "+log.roomName:"",log.status?"Status: "+log.status:"",log.plan?"Plan: "+log.plan:"",log.role?"Role: "+log.role:"",log.email||"",log.actorUid?"By: "+log.actorUid:""].filter(Boolean).join(" · ");
+  const time=document.createElement("span");time.className="audit-time";time.textContent=formatAuditDate(log.createdAt);
+  info.append(title,detail);item.append(info,time);target.append(item);
+ }
+}
 async function loadAuditLogs(){
  if(!ownerReady)return;
  const target=$("auditList");target.textContent="Loading activity…";
  try{
   const result=await withTimeout(httpsCallable(functions,"listPlatformAuditLogs")({}),12000,"Activity log took too long to respond.");
-  const logs=result.data?.logs||[];target.replaceChildren();
-  if(!logs.length){target.textContent="No platform activity has been recorded yet.";return;}
-  for(const log of logs){
-   const item=document.createElement("div");item.className="audit-item";
-   const info=document.createElement("div");const title=document.createElement("b");
-   title.textContent=labels[log.action]||log.action||"Platform activity";
-   const detail=document.createElement("small");
-   detail.textContent=[log.companyId?"Company ID: "+log.companyId:"",log.roomName?"Room: "+log.roomName:"",log.status?"Status: "+log.status:"",log.plan?"Plan: "+log.plan:"",log.role?"Role: "+log.role:"",log.email||"",log.actorUid?"By: "+log.actorUid:""].filter(Boolean).join(" · ");
-   const time=document.createElement("span");time.className="audit-time";time.textContent=formatAuditDate(log.createdAt);
-   info.append(title,detail);item.append(info,time);target.append(item);
-  }
- }catch(e){target.textContent="Activity log unavailable. Deploy the updated Firebase Functions, then refresh.";}
+  auditCache=result.data?.logs||[];renderAuditCompanyFilter();drawAuditLogs();
+ }catch(e){target.textContent="Activity log unavailable ("+(e?.code||e?.message||"unknown error")+"). Deploy the updated Firebase Functions, then refresh.";throw e;}
 }
+$("auditSearch")?.addEventListener("input",drawAuditLogs);
+$("auditCompanyFilter")?.addEventListener("change",drawAuditLogs);
 
 let alarmSoundEnabled=false, knownMpesaAlerts=new Set();
 function durationLabel(seconds){

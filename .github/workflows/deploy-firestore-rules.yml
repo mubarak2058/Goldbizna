@@ -1,0 +1,37 @@
+name: Deploy Firestore Security Rules
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - Main
+    paths:
+      - "firestore.rules"
+      - ".github/workflows/deploy-firestore-rules.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate Firebase service-account secret
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA }}
+        run: |
+          node -e 'const raw = process.env.FIREBASE_SERVICE_ACCOUNT; if (!raw) { console.error("Missing GitHub Actions secret FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA."); process.exit(1); } let key; try { key = JSON.parse(raw); } catch (_) { console.error("FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA must contain valid service-account JSON."); process.exit(1); } if (key.project_id !== "goldbizna" || !key.client_email || !key.private_key) { console.error("The service-account key must belong to goldbizna and include client_email and private_key."); process.exit(1); } console.log("Firestore deployment credentials verified.");'
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA }}
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+
+      - name: Deploy Firestore rules only
+        run: firebase deploy --only firestore:rules --project goldbizna --non-interactive

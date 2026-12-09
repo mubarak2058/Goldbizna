@@ -6,7 +6,15 @@ The existing MABROUK TRADER'S POS remains the legacy workspace. Its root-level s
 
 The Master Control Room is a GitHub Pages client. Trusted company administration is performed by Firebase Cloud Functions. Firestore Security Rules protect the new company-scoped paths.
 
-The latest source changes are committed to `Main`, but the Firebase deployment is **not confirmed live**. The latest GitHub Actions preflight reports that the repository secret `FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA` is not valid JSON. The JavaScript syntax check passed; Google authentication and Firebase deployment were skipped. Fix the secret before treating backend changes as live.
+The GitHub Pages frontend was successfully built and deployed on 2026-12-08. Firebase backend deployment is **not confirmed live**.
+
+Verified deployment blockers from GitHub Actions:
+- On 2026-12-06, the Cloud Functions workflow passed JavaScript syntax checks, backend tests, service-account JSON validation, Google authentication and dependency installation. The Firebase CLI then stopped because project `goldbizna` is on the Spark/no-billing plan and Artifact Registry cannot be enabled until the project is upgraded to Blaze. Cloud Functions from the current source therefore remain undeployed.
+- On 2026-12-07, the separate Firestore Rules workflow passed credential validation and Google authentication, but rules deployment failed with HTTP 403 because the deployment identity lacks `firebaserules.rulesets.test` permission.
+
+The Control Room company-registration form now writes company registry records directly through Firestore, restricted by the `platformOwner()` rule. This no-billing path becomes usable only after the current `firestore.rules` file is published. Direct creation records the company as pending and marks the administrator invitation as awaiting the server backend; it does **not** provision an Auth account, create the active membership, or write an audit log.
+
+Do not enable Blaze automatically. While the project remains on Spark, the callable backend features (staff provisioning/invitations, rooms, audit logs, live presence, duplicate M-Pesa alerts and platform sync administration) remain unavailable unless those workflows are separately redesigned around Firestore Rules.
 
 ## Tenant data model
 
@@ -48,7 +56,9 @@ The single backend workflow is `.github/workflows/deploy-firebase-functions.yml`
 5. Installs Firebase CLI and function dependencies.
 6. Deploys Cloud Functions and Firestore rules to project `goldbizna`.
 
-The secret must contain the **complete service-account JSON text**, not a ZIP, binary file contents, a partial key, or a file path. Its `project_id` must be `goldbizna`, and it must include `client_email` and `private_key`. Use a dedicated service account with the required deployment IAM permissions. Never commit or paste the JSON key into chat or source code.
+The repository secret must contain the **complete service-account JSON text**, not a ZIP, binary file contents, a partial key, or a file path. Its `project_id` must be `goldbizna`, and it must include `client_email` and `private_key`. The 2026-12-06 workflow already passed this secret validation and authenticated successfully; the current blockers are project plan and IAM permissions, not JSON formatting. Never commit or paste the JSON key into chat or source code.
+
+The separate rules workflow needs the deployment service account to have `Firebase Rules Admin` (`roles/firebaserules.admin`) for the rules test/deploy API. Alternatively, sign in as a project administrator and publish `firestore.rules` directly in Firebase Console under **Firestore Database → Rules**. The rules file's `platformOwner()` check is what permits the signed-in platform owner to create and read top-level company registry documents. Do not loosen this to all authenticated users.
 
 GitHub Actions run history: https://github.com/mubarak2058/Goldbizna/actions
 
@@ -65,14 +75,17 @@ Offline sync currently receives and monitors queued operations. It does not yet 
 
 ## Remaining production checks
 
-1. Correct the GitHub Actions service-account secret and confirm the combined Functions + Firestore rules workflow succeeds.
+1. Publish the current `firestore.rules` in Firebase Console, or grant the dedicated GitHub deployment service account `roles/firebaserules.admin` and rerun the Firestore Rules workflow. Do not broaden the rules to all signed-in users.
 2. Confirm the configured platform-owner UID against the real Firebase Auth account.
-3. Test invitation creation, password setup, email verification, acceptance and permission retention with a test account.
-4. Test each role against read/create/update/delete on a disposable test company.
-5. Test that one test company cannot read or write another company's tenant-scoped records.
-6. Audit every legacy POS page and map it to a company ID before migrating root-level data.
-7. Configure and test Firebase App Check; it is not currently enforced by the callable declarations.
-8. Configure scheduled Firestore exports to Cloud Storage, set an appropriate retention policy, and test restoration. The manual archive page alone does not guarantee ten-year retention.
-9. Complete offline queue apply logic and conflict resolution before enabling live offline sales.
+3. Test direct company creation with a disposable company. Confirm the company appears under `companies/{companyId}` with `status: "pending"` and the exact owner UID as `createdBy`.
+4. While keeping Spark/no-billing, treat Auth provisioning, staff invitations, rooms, audit logs, live presence, M-Pesa alerts and sync administration as unavailable. Do not report them healthy until an approved backend exists.
+5. If Cloud Functions are later approved, deliberately link a billing account (Blaze), review pricing and set budget alerts before rerunning the deploy workflow.
+6. Test invitation creation, password setup, email verification, acceptance and permission retention with a test account after the backend is deployed.
+7. Test each role against read/create/update/delete on a disposable test company.
+8. Test that one test company cannot read or write another company's tenant-scoped records.
+9. Audit every legacy POS page and map it to a company ID before migrating root-level data.
+10. Configure and test Firebase App Check; it is not currently enforced by the callable declarations.
+11. Configure scheduled Firestore exports to Cloud Storage, set an appropriate retention policy, and test restoration. The manual archive page alone does not guarantee ten-year retention.
+12. Complete offline queue apply logic and conflict resolution before enabling live offline sales.
 
 Do not advertise full multi-company isolation, automatic email delivery, automatic ten-year backup or live offline checkout as complete until the corresponding tests and deployment are verified.

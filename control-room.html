@@ -113,7 +113,7 @@ html[data-control-theme="emerald"] .field input,html[data-control-theme="emerald
 </div><div class="formactions"><button class="btn gold" id="createBtn" type="submit">Create pending company</button><button class="btn" type="reset">Clear</button></div>
 <div id="companySaveStatus" role="status" aria-live="polite" style="display:block;margin-top:12px;padding:12px;border:1px solid #6b542b;border-radius:10px;background:#17140f;color:#ecd9ad;white-space:pre-wrap;overflow-wrap:anywhere">Ready. Enter company details and tap Create pending company once.</div>
 </form>
-<div class="muted" style="margin-top:12px">Creates a company registry entry and pending admin invitation record. It does not copy or move your existing MABROUK POS data.</div>
+<div class="muted" style="margin-top:12px">No-billing mode: company profiles are saved directly through owner-only Firestore rules. This does not copy or move existing MABROUK POS data. Creating Firebase Auth users, staff invitations, audit logs, presence, M-Pesa alerts and sync monitoring require the separate trusted Cloud Functions backend.</div>
 </div>
 </section>
 <section class="panel" style="margin-top:13px">
@@ -857,36 +857,63 @@ $("companyForm").addEventListener("submit",async e=>{
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.adminEmail)){companySaveStatus("NOT SAVED · Enter a valid administrator email address.","bad");return;}
  if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){companySaveStatus("NOT SAVED · Company link must start with https://","bad");return;}
  busy=true;const button=$("createBtn");button.disabled=true;button.textContent="Saving company…";
- let companyId="",saveMode="callable",saveConfirmed=false;
- companySaveStatus("SAVING · Sending company details to Firebase. Please keep this page open.");
+ let companyId="",saveMode="direct",saveConfirmed=false;
+ companySaveStatus("SAVING · Connecting directly to the owner-protected Firestore company registry.");
  try{
-  try{
-   const result=await withTimeout(httpsCallable(functions,"createCompany",{timeout:25000})(payload),28000,"Firebase company save timed out after 28 seconds.");
-   companyId=result.data?.companyId||"";if(!companyId)throw Object.assign(new Error("The backend responded without a company ID."),{code:"missing-company-id"});
-   saveConfirmed=true;
-  }catch(functionError){
-   const fallbackCodes=["functions/not-found","functions/unavailable","functions/failed-precondition","functions/internal"];
-   if(!fallbackCodes.includes(functionError?.code))throw functionError;
-   companySaveStatus("BACKUP SAVE · Callable backend unavailable ("+(functionError.code||"unknown")+"). Checking the company registry safely.");
-   const registry=await withTimeout(getDocs(collection(db,"companies")),12000,"Could not read the company registry before backup save.");
-   const existing=registry.docs.find(item=>{const d=item.data();return d.createdBy===auth.currentUser?.uid&&String(d.name||"").trim().toLowerCase()===payload.name.toLowerCase()&&String(d.adminEmail||"").trim().toLowerCase()===payload.adminEmail;});
-   if(existing){companyId=existing.id;saveMode="existing";saveConfirmed=true;}
-   else{
-    const ref=doc(collection(db,"companies"));companyId=ref.id;
-    await withTimeout(setDoc(ref,{...payload,status:"pending",plan:"free",subscription:{plan:"free",status:"trial",billingCycle:"none",renewalAt:null},branding:{mode:"company",displayName:payload.name,logoUrl:"",primaryColor:"#c90024",secondaryColor:"#ffffff"},dataModelVersion:1,dataMode:"tenant_scoped",adminInvitation:{email:payload.adminEmail,status:"awaiting_server_invitation"},createdAt:serverTimestamp(),createdBy:auth.currentUser.uid,updatedAt:serverTimestamp()}),15000,"Firestore did not confirm the company registry write.");
-    saveMode="direct";saveConfirmed=true;
-   }
+  // Company registry creation works on Spark through Firestore Rules alone.
+  // No Admin SDK credentials or browser-supplied roles are used.
+  const registry=await withTimeout(getDocs(collection(db,"companies")),12000,"Could not read the company registry. Publish the current owner-only Firestore rules first.");
+  const existing=registry.docs.find(item=>{
+   const d=item.data();
+   return d.createdBy===auth.currentUser?.uid
+    &&String(d.name||"").trim().toLowerCase()===payload.name.toLowerCase()
+    &&String(d.adminEmail||"").trim().toLowerCase()===payload.adminEmail;
+  });
+  if(existing){
+   companyId=existing.id;saveMode="existing";saveConfirmed=true;
+  }else{
+   const ref=doc(collection(db,"companies"));companyId=ref.id;
+   await withTimeout(setDoc(ref,{
+    ...payload,
+    status:"pending",
+    plan:"free",
+    subscription:{plan:"free",status:"trial",billingCycle:"none",renewalAt:null},
+    branding:{mode:"company",displayName:payload.name,logoUrl:"",primaryColor:"#c90024",secondaryColor:"#ffffff"},
+    dataModelVersion:1,
+    dataMode:"tenant_scoped",
+    adminInvitation:{email:payload.adminEmail,status:"awaiting_server_invitation"},
+    createdAt:serverTimestamp(),
+    createdBy:auth.currentUser.uid,
+    updatedAt:serverTimestamp()
+   }),15000,"Firestore did not confirm the company registry write.");
+   saveMode="direct";saveConfirmed=true;
   }
-  if(!saveConfirmed||!companyId)throw new Error("Firebase did not confirm a company record. The form has been kept so you can retry.");
+  if(!saveConfirmed||!companyId)throw new Error("Firestore did not confirm a company record. Your form has been kept.");
   $("companyForm").reset();$("country").value="Kenya";button.textContent="Saved ✓";
-  companySaveStatus((saveMode==="existing"?"ALREADY SAVED · Existing company loaded.":"COMPANY SAVED · Pending approval.")+"\nCompany ID: "+companyId+(saveMode==="direct"?"\nNote: administrator invitation and audit entry require the deployed backend." : ""),"good");
+  companySaveStatus(
+   (saveMode==="existing"?"ALREADY SAVED · Existing company loaded.":"COMPANY SAVED · Pending approval.")
+   +"\nCompany ID: "+companyId
+   +"\nSaved through owner-only Firestore access."
+   +(saveMode==="direct"?"\nAdmin account provisioning, staff invitation and audit logging need the trusted Cloud Functions backend.":""),
+   "good"
+  );
   const refreshes=await Promise.allSettled([loadCompanies(),loadUsers(),loadAuditLogs()]);
   const failed=refreshes.map((x,i)=>x.status==="rejected"?["company list","staff directory","activity log"][i]:null).filter(Boolean);
-  if(failed.length)companySaveStatus("COMPANY SAVED · ID: "+companyId+"\nDashboard refresh incomplete: "+failed.join(", ")+". Tap Refresh data. Do NOT submit this company again.","good");
+  if(failed.length)companySaveStatus(
+   "COMPANY SAVED · ID: "+companyId
+   +"\nThe company record is saved. Backend-only refreshes unavailable: "+failed.join(", ")
+   +". Do NOT submit this company again.",
+   "good"
+  );
  }catch(error){
   const code=error?.code||"unknown",detail=error?.message||String(error||"Unknown error");
   console.error("Company save failed:",error);
-  companySaveStatus((saveConfirmed?"COMPANY SAVED · ID: "+companyId+"\n":"NOT CONFIRMED AS SAVED · ")+"Firebase error: "+code+"\nDetails: "+detail+"\nYour form has "+(saveConfirmed?"been cleared because the save was confirmed.":"been kept. Check the details and retry only after resolving the error."),"bad");
+  const hint=code==="permission-denied"
+   ?"\nThe current Firestore rules are not published or do not allow the signed-in platform owner. Publish the repository's firestore.rules in Firebase Console."
+   :code==="unavailable"||code==="deadline-exceeded"
+    ?"\nCheck the network and Firebase Firestore service, then retry."
+    :"";
+  companySaveStatus("NOT CONFIRMED AS SAVED · Firestore error: "+code+"\nDetails: "+detail+hint+"\nYour form has been kept. No company was marked as saved.","bad");
  }finally{busy=false;button.disabled=false;button.textContent="Create pending company";}
 });
 $("refreshPlatformSync").onclick=()=>loadPlatformSyncOverview().catch(()=>{});

@@ -121,7 +121,7 @@ export const updateCompanyWorkspace = onCall(async (request) => {
   const currency = cleanText(request.data?.currency, 8).toUpperCase();
   const displayName = cleanText(request.data?.displayName || name, 80);
   const logoUrl = cleanText(request.data?.logoUrl, 500);
-  const primaryColor = cleanText(request.data?.primaryColor || "#087a0b", 7);
+  const primaryColor = cleanText(request.data?.primaryColor || "#c90024", 7);
   if (!companyId || name.length < 2 || !/^[A-Z]{3}$/.test(currency)) {
     throw new HttpsError("invalid-argument", "A valid company, name and three-letter currency are required.");
   }

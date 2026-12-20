@@ -225,13 +225,19 @@ MABROUK TRADER'S — SAVINGS
 
 import{db}from"./firebase.js";
 import{
-collection,addDoc,getDocs,updateDoc,deleteDoc,doc
+collection,addDoc,onSnapshot,query,where,updateDoc,deleteDoc,doc
 }from"https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
+const companyId=new URLSearchParams(location.search).get("companyId")||"";
+const savingsRef=collection(db,"savings");
+const customersRef=collection(db,"customers");
+const savingsSource=companyId?query(savingsRef,where("companyId","==",companyId)):savingsRef;
+const customersSource=companyId?query(customersRef,where("companyId","==",companyId)):customersRef;
 let data=[];
 let customers=[];
 let selected="";
 let editing=null;
+let savingsUnsub=null,customersUnsub=null;
 
 const $=id=>document.getElementById(id);
 
@@ -418,6 +424,7 @@ return;
 }
 
 let obj={
+...(companyId?{companyId}:{}),
 customerName:selected,
 amount:amount,
 date:$("date").value||today(),
@@ -571,7 +578,7 @@ if(!customerName)return show("Enter the customer's name.");
 if(customers.some(x=>String(x.name||"").trim().toLowerCase()===customerName.toLowerCase()&&String(x.phone||"").trim()===phone))return show("This customer already exists.");
 try{
 $("saveCustomerBtn").disabled=true;
-const ref=await addDoc(collection(db,"customers"),{name:customerName,phone,notes,smsConsent,whatsappConsent,createdAt:new Date().toISOString(),createdBy:localStorage.getItem("goldbizna_username")||"User"});
+const ref=await addDoc(collection(db,"customers"),{...(companyId?{companyId}:{}),name:customerName,phone,notes,smsConsent,whatsappConsent,createdAt:new Date().toISOString(),createdBy:localStorage.getItem("goldbizna_username")||"User"});
 customers.push({id:ref.id,name:customerName,phone,notes});
 $("newCustomerBox").classList.add("hidden");
 $("newCustomerName").value="";
@@ -587,60 +594,38 @@ show("Customer added to Firebase successfully. You can now add a saving.");
 finally{$("saveCustomerBtn").disabled=false;}
 };
 
-async function load(){
-
-try{
-
-$("cloud").textContent="Loading...";
-
-let results=await Promise.all([
-getDocs(collection(db,"savings")),
-getDocs(collection(db,"customers"))
-]);
-let s=results[0],cs=results[1];
-data=s.docs.map(x=>({id:x.id,...x.data()}));
-customers=cs.docs.map(x=>({id:x.id,...x.data()}));
-
-$("cloud").textContent="Firebase ✓";
-
-let active=data.filter(x=>
-(x.status||"ACTIVE").toUpperCase()==="ACTIVE"
-);
-
-let total=active.reduce(
-(a,x)=>a+Number(x.amount||0),0
-);
-
-let td=active
-.filter(x=>x.date===today())
-.reduce((a,x)=>a+Number(x.amount||0),0);
-
-$("total").textContent="KSh "+money(total);
-$("today").textContent="KSh "+money(td);
-$("active").textContent=active.length;
-
-$("count").textContent=
-new Set([...customers.map(x=>String(x.name||"").trim()),...data.map(name)].filter(Boolean)).size;
-
-loadCustomers();
-
-if(selected)renderAccount();
-
-}catch(e){
-
-console.error(e);
-
-$("cloud").textContent="Firebase Error";
-
-$("customers").innerHTML=
-`<div class="card">
-Firebase error: ${escapeHtml(e.message)}
-</div>`;
-
+function refreshSavingsSummary(){
+ let active=data.filter(x=>(x.status||"ACTIVE").toUpperCase()==="ACTIVE");
+ let total=active.reduce((a,x)=>a+Number(x.amount||0),0);
+ let td=active.filter(x=>x.date===today()).reduce((a,x)=>a+Number(x.amount||0),0);
+ $("total").textContent="KSh "+money(total);
+ $("today").textContent="KSh "+money(td);
+ $("active").textContent=active.length;
+ $("count").textContent=new Set([...customers.map(x=>String(x.name||"").trim()),...data.map(name)].filter(Boolean)).size;
+ loadCustomers();
+ if(selected)renderAccount();
 }
-
+function load(){
+ $("cloud").textContent="Connecting to live Firebase updates...";
+ if(savingsUnsub)savingsUnsub();
+ if(customersUnsub)customersUnsub();
+ savingsUnsub=onSnapshot(savingsSource,snapshot=>{
+  data=snapshot.docs.map(x=>({id:x.id,...x.data()}));
+  $("cloud").textContent="Firebase live ✓";
+  refreshSavingsSummary();
+ },error=>{
+  console.error("Live savings sync failed:",error);
+  $("cloud").textContent="Savings sync error";
+  show("Savings sync failed: "+(error.code||error.message));
+ });
+ customersUnsub=onSnapshot(customersSource,snapshot=>{
+  customers=snapshot.docs.map(x=>({id:x.id,...x.data()}));
+  refreshSavingsSummary();
+ },error=>{
+  console.error("Live customer sync failed:",error);
+  show("Customer sync failed: "+(error.code||error.message));
+ });
 }
-
 $("date").value=today();
 
 load();

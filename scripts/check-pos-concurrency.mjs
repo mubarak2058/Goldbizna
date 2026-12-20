@@ -7,6 +7,10 @@ const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const pos = read("pos.html");
 const inventory = read("inventory.html");
 const customers = read("customers.html");
+const debts = read("debts.html");
+const savings = read("savings.html");
+const nav = read("app-nav.js");
+const controlRoom = read("control-room.html");
 
 const checks = [
   ["POS uses Firestore runTransaction for each sale", /await\s+runTransaction\s*\(\s*db\s*,\s*async\s+tx\s*=>/.test(pos)],
@@ -24,6 +28,13 @@ const checks = [
   ["Company-specific customer and sales views are filtered by company ID", /where\('companyId',\s*'==',\s*companyId\)/.test(customers)],
   ["New customer records keep their company ID", /\.\.\.\(companyId\?\{companyId\}:\{\}\)/.test(customers)],
   ["Company-specific customer views exclude other-company local caches", /localSales=localSales\.filter\(x=>x&&x\.companyId===companyId\)/.test(customers) && /localCustomers=localCustomers\.filter\(x=>x&&x\.companyId===companyId\)/.test(customers)],
+  ["POS credit sales create a matching debt record atomically", /paymentMethod===.Credit./.test(pos) && /tx\.set\(debtRef/.test(pos)],
+  ["Debt ledger listens for live Firestore updates", /onSnapshot\(debtsSource/.test(debts)],
+  ["Debt payments update balances and payment history in one transaction", /runTransaction\(db,async tx/.test(debts) && /tx\.set\(paymentRef/.test(debts) && /tx\.update\(debtRef/.test(debts)],
+  ["Savings and savings customers use live company-scoped listeners", /onSnapshot\(savingsSource/.test(savings) && /onSnapshot\(customersSource/.test(savings) && /where\("companyId","==",companyId\)/.test(savings)],
+  ["New savings and savings customers retain company ID", /\.\.\.\(companyId\?\{companyId\}:\{\}\)/.test(savings)],
+  ["Navigation preserves the active company ID", /companySuffix/.test(nav) && /a\.href = href \+ companySuffix/.test(nav)],
+  ["Control Room opens company-scoped customer, debt and savings pages", /Customers.*customers\.html.*Debts.*debts\.html.*Savings.*savings\.html/.test(controlRoom)],
 ];
 
 let failed = 0;

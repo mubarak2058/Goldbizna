@@ -23,6 +23,7 @@ const checks = [
   ["Customers page listens for live customer and sales changes", /onSnapshot\(customersSource/.test(customers) && /onSnapshot\(salesSource/.test(customers)],
   ["Company-specific customer and sales views are filtered by company ID", /where\('companyId',\s*'==',\s*companyId\)/.test(customers)],
   ["New customer records keep their company ID", /\.\.\.\(companyId\?\{companyId\}:\{\}\)/.test(customers)],
+  ["Company-specific customer views exclude other-company local caches", /localSales=localSales\.filter\(x=>x&&x\.companyId===companyId\)/.test(customers) && /localCustomers=localCustomers\.filter\(x=>x&&x\.companyId===companyId\)/.test(customers)],
 ];
 
 let failed = 0;

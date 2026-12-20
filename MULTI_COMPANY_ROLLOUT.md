@@ -1,20 +1,19 @@
 # MABROUK TRADER'S — Multi-Company Rollout
 
-## Current deployment state
+## Current deployment state (verified 2026-12-20)
 
 The existing MABROUK TRADER'S POS remains the legacy workspace. Its root-level sales, inventory, customer, debt and savings collections have not been moved, deleted or rewritten.
 
-The Master Control Room is a GitHub Pages client. Trusted company administration is performed by Firebase Cloud Functions. Firestore Security Rules protect the new company-scoped paths.
+The GitHub Pages site and the Firestore Security Rules are deployed successfully:
+- GitHub Pages build and deployment succeeded on 2026-12-20 (workflow run 736).
+- The dedicated Firestore Rules workflow succeeded on 2026-12-20 (run 5). The earlier HTTP 403 rules-deployment blocker is resolved.
+- The current `firestore.rules` file is the deployed rules source. Its owner-only company registry write permissions allow the verified platform owner to create, update and manage company profile documents.
 
-The GitHub Pages frontend was successfully built and deployed on 2026-12-08. Firebase backend deployment is **not confirmed live**.
+**Cloud Functions are not deployed.** The latest backend workflow on 2026-12-20 passed JavaScript syntax checks, regression tests, service-account JSON validation, Google authentication and dependency installation. The final deployment step failed because Firebase project `goldbizna` is on the Spark / no-billing plan and Google requires the Blaze plan to enable Artifact Registry for Cloud Functions deployment. This is a Firebase plan restriction, not a GitHub secret-format or IAM authentication failure.
 
-Verified deployment blockers from GitHub Actions:
-- On 2026-12-06, the Cloud Functions workflow passed JavaScript syntax checks, backend tests, service-account JSON validation, Google authentication and dependency installation. The Firebase CLI then stopped because project `goldbizna` is on the Spark/no-billing plan and Artifact Registry cannot be enabled until the project is upgraded to Blaze. Cloud Functions from the current source therefore remain undeployed.
-- On 2026-12-07, the separate Firestore Rules workflow passed credential validation and Google authentication, but rules deployment failed with HTTP 403 because the deployment identity lacks `firebaserules.rulesets.test` permission.
+Do not enable Blaze automatically. The owner-only Control Room can now use Firestore directly for company registration, workspace/branding updates and company status changes when the callable backend is unavailable. These direct Firestore changes do not create platform audit-log entries. Staff provisioning and invitations, room management, audit logs, live presence, M-Pesa duplicate alerts, and platform-wide sync monitoring still depend on Cloud Functions and remain unavailable until a backend deployment path is approved.
 
-The Control Room company-registration form now writes company registry records directly through Firestore, restricted by the `platformOwner()` rule. This no-billing path becomes usable only after the current `firestore.rules` file is published. Direct creation records the company as pending and marks the administrator invitation as awaiting the server backend; it does **not** provision an Auth account, create the active membership, or write an audit log.
-
-Do not enable Blaze automatically. While the project remains on Spark, the callable backend features (staff provisioning/invitations, rooms, audit logs, live presence, duplicate M-Pesa alerts and platform sync administration) remain unavailable unless those workflows are separately redesigned around Firestore Rules.
+The backend workflow now runs syntax and regression checks on pushes, while Cloud Functions deployment is an explicit manual option. Leave its deployment input unchecked while the project remains on Spark / no-billing.
 
 ## Tenant data model
 

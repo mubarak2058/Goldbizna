@@ -93,14 +93,14 @@ html[data-control-theme="emerald"] .field input,html[data-control-theme="emerald
    <div class="field"><label for="workspaceCurrency">Currency</label><select id="workspaceCurrency"><option value="KES">KES — Kenyan Shilling</option><option value="USD">USD — US Dollar</option><option value="UGX">UGX — Uganda Shilling</option><option value="TZS">TZS — Tanzania Shilling</option></select></div>
    <div class="field"><label for="workspaceDisplayName">Brand display name</label><input id="workspaceDisplayName" maxlength="80"></div>
    <div class="field full"><label for="workspaceLogo">Logo image URL (HTTPS)</label><input id="workspaceLogo" type="url" maxlength="500" placeholder="https://example.com/logo.png"></div>
-   <div class="field"><label for="workspaceColor">Primary brand color</label><input id="workspaceColor" type="color" value="#087a0b"></div>
+   <div class="field"><label for="workspaceColor">Primary brand color</label><input id="workspaceColor" type="color" value="#c90024"></div>
   </div>
   <div class="editor-actions"><button class="btn gold" id="saveWorkspace" type="submit">Save workspace</button><button class="btn" id="closeWorkspace" type="button">Close</button></div>
  </form>
  <div class="muted" style="margin-top:9px">Changes update the company profile and branding settings only. Existing POS records are not moved or deleted.</div>
 </div>
 </div>
-<div class="panel"><div class="panelhead"><div><h2>Register a company</h2><div class="muted">Create and manage company workspaces</div></div><span class="tag">OPEN ACCESS</span></div>
+<div class="panel"><div class="panelhead"><div><h2>Register a company</h2><div class="muted">Create and manage company workspaces</div></div><span class="tag">OWNER ONLY</span></div>
 <form id="companyForm">
 <div class="formgrid">
 <div class="field full"><label for="companyName">Company display name *</label><input id="companyName" required maxlength="80" placeholder="e.g. Example Enterprises"></div>
@@ -113,7 +113,7 @@ html[data-control-theme="emerald"] .field input,html[data-control-theme="emerald
 </div><div class="formactions"><button class="btn gold" id="createBtn" type="submit">Create pending company</button><button class="btn" type="reset">Clear</button></div>
 <div id="companySaveStatus" role="status" aria-live="polite" style="display:block;margin-top:12px;padding:12px;border:1px solid #6b542b;border-radius:10px;background:#17140f;color:#ecd9ad;white-space:pre-wrap;overflow-wrap:anywhere">Ready. Enter company details and tap Create pending company once.</div>
 </form>
-<div class="muted" style="margin-top:12px">No-billing mode: company profiles are saved directly through owner-only Firestore rules. This does not copy or move existing MABROUK POS data. Creating Firebase Auth users, staff invitations, audit logs, presence, M-Pesa alerts and sync monitoring require the separate trusted Cloud Functions backend.</div>
+<div class="muted" style="margin-top:12px">No-billing mode: the verified platform owner can register companies, update workspace details and change company status directly through owner-only Firestore rules. This does not copy or move existing MABROUK POS data. Firebase Auth provisioning, staff invitations, rooms, audit logs, live presence, M-Pesa alerts and platform sync monitoring require the separate Cloud Functions backend.</div>
 </div>
 </section>
 <section class="panel" style="margin-top:13px">
@@ -214,7 +214,7 @@ html[data-control-theme="emerald"] .field input,html[data-control-theme="emerald
 import {auth,db} from "./firebase.js";
 import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
-import {collection,doc,setDoc,getDocs,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import {collection,doc,setDoc,getDocs,updateDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 const $=id=>document.getElementById(id);
 const functions=getFunctions(undefined,"us-central1");
 const PLATFORM_OWNER_UID="nJWEZWpWwNSeGyTUymh1e2uyhes1";
@@ -223,6 +223,7 @@ function message(text,type=""){const el=$("mainNotice");el.textContent=text;el.c
 function requireOwnerAction(action){if(!ownerReady){const detail=action+" is blocked because platform-owner verification is not complete. Sign in with the authorized owner account, wait for Owner verified, then refresh data.";message(detail,"bad");$("diagnostic").textContent=detail;return false;}if(busy){const detail=action+" is waiting because another operation is still running. Please wait and try again.";message(detail,"bad");return false;}return true;}
 function network(){const ok=navigator.onLine;$("network").textContent=ok?"● Device online":"● Device offline";$("network").style.color=ok?"#45ce91":"#f07878";$("platformStatus").textContent=ok?"Online":"Offline";$("platformNote").textContent="Device network status";}
 function safe(value){return String(value??"");}
+function canUseOwnerFirestoreFallback(error){return ["functions/not-found","functions/unavailable","functions/deadline-exceeded","functions/internal"].includes(error?.code);}
 function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),ms);})]).finally(()=>clearTimeout(timer));}
 async function runHealthDiagnostics(){
  const rows=[
@@ -477,39 +478,56 @@ function openWorkspaceEditor(company){
  const branding=company.branding||{};
  $("workspaceDisplayName").value=branding.displayName||company.name||"";
  $("workspaceLogo").value=branding.logoUrl||"";
- $("workspaceColor").value=/^#[0-9a-fA-F]{6}$/.test(branding.primaryColor||"")?branding.primaryColor:"#087a0b";
+ $("workspaceColor").value=/^#[0-9a-fA-F]{6}$/.test(branding.primaryColor||"")?branding.primaryColor:"#c90024";
  $("workspaceEditor").classList.remove("hidden");
  $("workspaceEditor").scrollIntoView({behavior:"smooth",block:"center"});
 }
 $("closeWorkspace").onclick=()=>{$("workspaceEditor").classList.add("hidden");};
 $("workspaceForm").addEventListener("submit",async event=>{
- event.preventDefault();if(!requireOwnerAction("Saving workspace"))return;
- const payload={
-  companyId:$("workspaceCompanyId").value,
-  name:$("workspaceName").value.trim(),
-  legalName:$("workspaceLegalName").value.trim(),
-  phone:$("workspacePhone").value.trim(),
-  companyUrl:companyScopedUrl($("workspaceCompanyUrl").value.trim(),$("workspaceCompanyId").value),
-  country:$("workspaceCountry").value.trim(),
-  currency:$("workspaceCurrency").value,
-  displayName:$("workspaceDisplayName").value.trim(),
-  logoUrl:$("workspaceLogo").value.trim(),
-  primaryColor:$("workspaceColor").value
- };
- if(!payload.companyId||payload.name.length<2){message("Company name and workspace are required.","bad");return;}
- if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}
- busy=true;$("saveWorkspace").disabled=true;$("saveWorkspace").textContent="Saving…";
- try{
-  await withTimeout(httpsCallable(functions,"updateCompanyWorkspace")(payload),15000,"Workspace update timed out.");
-  message("Company profile and branding saved successfully.","good");
-  $("workspaceEditor").classList.add("hidden");
-  await loadCompanies();await loadAuditLogs();
- }catch(error){message("Workspace update failed: "+(error.message||error.code||"Only an active company administrator can edit this workspace."),"bad");}
- finally{busy=false;$("saveWorkspace").disabled=false;$("saveWorkspace").textContent="Save workspace";}
-});
-
-
-async function loadCompanies(){
+  event.preventDefault();if(!requireOwnerAction("Saving workspace"))return;
+  const payload={
+   companyId:$("workspaceCompanyId").value,
+   name:$("workspaceName").value.trim(),
+   legalName:$("workspaceLegalName").value.trim(),
+   phone:$("workspacePhone").value.trim(),
+   companyUrl:companyScopedUrl($("workspaceCompanyUrl").value.trim(),$("workspaceCompanyId").value),
+   country:$("workspaceCountry").value.trim(),
+   currency:$("workspaceCurrency").value,
+   displayName:$("workspaceDisplayName").value.trim(),
+   logoUrl:$("workspaceLogo").value.trim(),
+   primaryColor:$("workspaceColor").value
+  };
+  if(!payload.companyId||payload.name.length<2){message("Company name and workspace are required.","bad");return;}
+  if(payload.companyUrl&&!/^https:\/\//i.test(payload.companyUrl)){message("Company link must start with https://","bad");return;}
+  if(payload.logoUrl&&!/^https:\/\//i.test(payload.logoUrl)){message("Logo link must start with https://","bad");return;}
+  if(!/^[A-Z]{3}$/.test(payload.currency)){message("Choose a valid three-letter currency.","bad");return;}
+  busy=true;$("saveWorkspace").disabled=true;$("saveWorkspace").textContent="Saving…";
+  try{
+   let saveMode="cloud-functions";
+   try{
+    await withTimeout(httpsCallable(functions,"updateCompanyWorkspace")(payload),15000,"Workspace update timed out.");
+   }catch(functionError){
+    if(!canUseOwnerFirestoreFallback(functionError)||auth.currentUser?.uid!==PLATFORM_OWNER_UID)throw functionError;
+    const previous=companyCache.find(item=>item.id===payload.companyId);
+    const previousBranding=previous?.branding||{};
+    await withTimeout(updateDoc(doc(db,"companies",payload.companyId),{
+     name:payload.name,legalName:payload.legalName,phone:payload.phone,
+     companyUrl:payload.companyUrl,country:payload.country,currency:payload.currency,
+     branding:{...previousBranding,mode:"company",displayName:payload.displayName||payload.name,logoUrl:payload.logoUrl,primaryColor:payload.primaryColor,secondaryColor:"#ffffff"},
+     updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid
+    }),12000,"Owner-only Firestore workspace update timed out.");
+    saveMode="firestore";
+   }
+   message(saveMode==="firestore"
+    ?"Workspace saved through owner-only Firestore. Platform audit logging remains unavailable until Cloud Functions are deployed."
+    :"Company profile and branding saved successfully.","good");
+   $("workspaceEditor").classList.add("hidden");
+   await Promise.allSettled([loadCompanies(),loadAuditLogs()]);
+  }catch(error){message("Workspace update failed: "+(error.message||error.code||"Only the verified platform owner can use the no-billing fallback."),"bad");}
+  finally{busy=false;$("saveWorkspace").disabled=false;$("saveWorkspace").textContent="Save workspace";}
+ });
+ 
+ async function loadCompanies(){
  if(!ownerReady)return;
  $("companyList").textContent="Loading company records…";
  try{
@@ -813,7 +831,29 @@ async function loadMpesaAlerts(){
   }
  }catch(e){target.textContent="M-Pesa alert monitor unavailable. Deploy the updated Firebase Functions, then refresh.";}
 }
-async function changeStatus(companyId,status){if(!requireOwnerAction("Changing company status"))return;if(!confirm("Change this company status to "+status+"?"))return;busy=true;try{await httpsCallable(functions,"setCompanyStatus")({companyId,status});message("Company status updated successfully.","good");await loadCompanies();await loadUsers();await loadAuditLogs();}catch(e){message("Could not update company: "+(e.message||e.code||"Unknown error"),"bad");}finally{busy=false;}}
+async function changeStatus(companyId,status){
+ if(!requireOwnerAction("Changing company status"))return;
+ if(!["active","suspended","pending"].includes(status)){message("Choose a valid company status.","bad");return;}
+ if(!confirm("Change this company status to "+status+"?"))return;
+ busy=true;
+ try{
+  let saveMode="cloud-functions";
+  try{
+   await withTimeout(httpsCallable(functions,"setCompanyStatus")({companyId,status}),15000,"Company status update timed out.");
+  }catch(functionError){
+   if(!canUseOwnerFirestoreFallback(functionError)||auth.currentUser?.uid!==PLATFORM_OWNER_UID)throw functionError;
+   await withTimeout(updateDoc(doc(db,"companies",companyId),{
+    status,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid
+   }),12000,"Owner-only Firestore status update timed out.");
+   saveMode="firestore";
+  }
+  message(saveMode==="firestore"
+   ?"Company status updated through owner-only Firestore. This change is not written to the platform audit log until Cloud Functions are deployed."
+   :"Company status updated successfully.","good");
+  await Promise.allSettled([loadCompanies(),loadUsers(),loadAuditLogs()]);
+ }catch(error){message("Could not update company: "+(error.message||error.code||"Unknown error"),"bad");}
+ finally{busy=false;}
+}
 async function verify(user){
   const run=++verificationRun;
   network();

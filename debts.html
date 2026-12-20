@@ -163,8 +163,10 @@ async function recordPayment(){
    if(amount>balance+.009)throw new Error('The balance changed on another device. Refresh and try again.');
    const paid=Number(latest.paid||0)+amount,nextBalance=Math.max(0,balance-amount);
    const nextStatus=nextBalance<=.009?'PAID':'OPEN';
-   if(!snap.exists())tx.set(debtRef,{...current,...(companyId?{companyId}:{})});
-   tx.update(debtRef,{paid,balance:nextBalance,status:nextStatus,updatedAt:new Date().toISOString()});
+   const updatedAt=new Date().toISOString();
+   const updates={paid,balance:nextBalance,status:nextStatus,updatedAt};
+   if(!snap.exists())tx.set(debtRef,{...current,...(companyId?{companyId}:{}),...updates});
+   else tx.update(debtRef,updates);
    tx.set(paymentRef,{...payment,...(companyId?{companyId}:{}),balanceAfter:nextBalance});
    return nextBalance;
   });

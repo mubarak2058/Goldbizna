@@ -55,7 +55,10 @@ function load(){
   localSales=JSON.parse(localStorage.getItem(SK)||'[]');debts=JSON.parse(localStorage.getItem(DK)||'[]');
   localCustomers=JSON.parse(localStorage.getItem(CK)||'[]');payments=JSON.parse(localStorage.getItem(PK)||'[]');
  }catch(e){localSales=[];debts=[];localCustomers=[];payments=[]}
- for(const x of [localSales,debts,localCustomers,payments])if(!Array.isArray(x))x.length=0;
+ if(!Array.isArray(localSales))localSales=[];
+ if(!Array.isArray(debts))debts=[];
+ if(!Array.isArray(localCustomers))localCustomers=[];
+ if(!Array.isArray(payments))payments=[];
  const saleMap=new Map();
  [...localSales,...cloudSales].forEach(s=>{if(s&&s.id)saleMap.set(String(s.id),s)});
  sales=[...saleMap.values()];

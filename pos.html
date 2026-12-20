@@ -129,6 +129,15 @@ try{
   }
   updates.forEach(update=>tx.update(update.ref,{stock:update.stock,updatedAt:serverTimestamp()}));
   tx.set(saleRef,sale);
+  if(paymentMethod==='Credit'){
+   const debtRef=doc(db,'debts',sale.id);
+   tx.set(debtRef,{
+    id:sale.id,...(companyId?{companyId}:{}),
+    customerName:sale.customerName,mobile:sale.mobile,
+    date:sale.date,amount:sale.total,paid:0,balance:sale.total,
+    dueDate:sale.dueDate,status:'OPEN',createdAt:sale.date
+   });
+  }
  });
 }catch(e){
  console.error('Atomic sale transaction failed:',e);

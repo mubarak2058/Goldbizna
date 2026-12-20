@@ -1,3 +1,4 @@
+// Deployment trigger: verify GitHub Actions service-account authentication and publish the existing Firestore rules.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {

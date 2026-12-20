@@ -29,6 +29,7 @@ const checks = [
   ["New customer records keep their company ID", /\.\.\.\(companyId\?\{companyId\}:\{\}\)/.test(customers)],
   ["Company-specific customer views exclude other-company local caches", /localSales=localSales\.filter\(x=>x&&x\.companyId===companyId\)/.test(customers) && /localCustomers=localCustomers\.filter\(x=>x&&x\.companyId===companyId\)/.test(customers)],
   ["POS credit sales create a matching debt record atomically", /paymentMethod===.Credit./.test(pos) && /tx\.set\(debtRef/.test(pos)],
+  ["POS summary receives live company-scoped sales and debt updates", /onSnapshot\(salesSource/.test(pos) && /onSnapshot\(debtsSource/.test(pos) && /salesCloudReady\?cloudSales/.test(pos)],
   ["Debt ledger listens for live Firestore updates", /onSnapshot\(debtsSource/.test(debts)],
   ["Debt payments update balances and payment history in one transaction", /runTransaction\(db,async tx/.test(debts) && /tx\.set\(paymentRef/.test(debts) && /tx\.update\(debtRef/.test(debts)],
   ["Savings and savings customers use live company-scoped listeners", /onSnapshot\(savingsSource/.test(savings) && /onSnapshot\(customersSource/.test(savings) && /where\("companyId","==",companyId\)/.test(savings)],

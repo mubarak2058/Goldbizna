@@ -15,6 +15,19 @@ Do not enable Blaze automatically. The owner-only Control Room can now use Fires
 
 The backend workflow now runs syntax and regression checks on pushes, while Cloud Functions deployment is an explicit manual option. Leave its deployment input unchecked while the project remains on Spark / no-billing.
 
+## Development branch update (2026-12-20 — not deployed)
+
+The open development PR `#8` adds the following shared-data behavior while retaining the legacy root collections:
+
+- POS sales and stock deductions are atomic Firestore transactions; credit sales also create a debt ledger entry.
+- POS summary cards listen for live cloud sales and debt changes.
+- Inventory edits use transactions against the latest product document.
+- Customers, company-filtered sales, savings and savings customers use Firestore realtime listeners.
+- Debt payments update the current debt balance and write a payment-history record in one transaction.
+- Company workspace navigation carries the selected company ID and the Control Room exposes Customers, Debts and Savings workspace links.
+
+These are application-level sync improvements only. Root collections such as `sales`, `inventory`, `customers`, `debts`, `debtPayments` and `savings` are still covered by legacy authenticated-user rules. A URL company ID and client-side query filter do not provide authorization or tenant isolation. Keep this PR unmerged until it has been tested with two or more real staff accounts and a disposable company. Full tenant isolation still requires moving records to `companies/{companyId}/...`, updating every page, backing up/restoring data, and deploying/test-driving restrictive rules.
+
 ## Tenant data model
 
 - `companies/{companyId}`: company profile, lifecycle status, currency and branding.

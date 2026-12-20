@@ -1,6 +1,11 @@
 name: Validate and optionally deploy Firebase Backend
 
 on:
+  pull_request:
+    paths:
+      - "functions/**"
+      - "firebase.json"
+      - ".github/workflows/deploy-firebase-functions.yml"
   workflow_dispatch:
     inputs:
       attempt_cloud_functions_deploy:

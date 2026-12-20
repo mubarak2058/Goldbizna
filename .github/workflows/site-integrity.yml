@@ -34,6 +34,8 @@ jobs:
           node-version: "20"
       - name: Check local HTML links and assets
         run: node scripts/check-site-integrity.mjs
+      - name: Check Control Room safety invariants
+        run: node scripts/check-control-room-safety.mjs
       - name: Check JavaScript syntax
         run: |
           find . -type f -name "*.js" -not -path "./node_modules/*" -print0 | xargs -0 -n1 node --check

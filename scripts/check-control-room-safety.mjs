@@ -19,6 +19,10 @@ const checks = [
   ["Company invitation is a trusted server callable", backend.includes("exports.createCompanyInvitation") || backend.includes("createCompanyInvitation = onCall")],
   ["Legacy records are not silently migrated by Control Room", control.includes("Existing POS records are not moved or deleted.")],
   ["Firestore rules retain signed-in access for legacy POS collections during migration", /match \/inventory\/\{productId\}[\s\S]{0,180}allow read, create, update, delete: if signedIn\(\);/.test(rules) && rules.includes("sales") && rules.includes("customers")],
+  ["Invitation creation is restricted to the platform owner", /createCompanyInvitation = onCall\(async \(request\) => \{\s*requirePlatformOwner\(request\)/.test(backend)],
+  ["Invitation acceptance requires a verified matching email", backend.includes("request.auth.token.email_verified !== true") && backend.includes("inviteSnap.data().email !== email")],
+  ["Invitation acceptance requires the company to be active", backend.includes('companySnap.data().status !== "active"')],
+  ["Accepted membership preserves owner-approved module permissions", backend.includes("permissions: inviteSnap.data().permissions || defaultModulePermissions")],
 ];
 
 let failed = 0;

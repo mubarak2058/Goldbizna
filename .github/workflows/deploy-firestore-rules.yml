@@ -23,7 +23,7 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA }}
         run: |
-          node -e 'const raw = process.env.FIREBASE_SERVICE_ACCOUNT; if (!raw) { console.error("Missing GitHub Actions secret FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA."); process.exit(1); } let key; try { key = JSON.parse(raw); } catch (_) { console.error("FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA must contain valid service-account JSON."); process.exit(1); } if (key.project_id !== "goldbizna" || !key.client_email || !key.private_key) { console.error("The service-account key must belong to goldbizna and include client_email and private_key."); process.exit(1); } console.log("Firestore deployment credentials verified.");'
+          node -e 'const raw = process.env.FIREBASE_SERVICE_ACCOUNT; if (!raw) { console.error("Missing GitHub Actions secret FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA."); process.exit(1); } let key; try { key = JSON.parse(raw); } catch (_) { console.error("FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA must contain valid service-account JSON."); process.exit(1); } if (key.project_id !== "goldbizna" || !key.client_email || !key.private_key) { console.error("The service-account key must belong to goldbizna and include client_email and private_key."); process.exit(1); } console.log("Firestore deployment credentials verified."); console.log("Authenticated service-account email: " + key.client_email);'
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2

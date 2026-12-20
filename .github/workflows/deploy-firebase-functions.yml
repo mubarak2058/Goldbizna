@@ -8,8 +8,6 @@ on:
     paths:
       - "functions/**"
       - "firebase.json"
-      - "firestore.rules"
-      - ".github/workflows/deploy-firebase-functions.yml"
 
 permissions:
   contents: read

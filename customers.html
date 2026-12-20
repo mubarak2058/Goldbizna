@@ -40,12 +40,30 @@ input,button{height:42px;border:1px solid #ccd4cc;border-radius:7px;padding:0 12
 
 <script type="module">
 import {db} from "./firebase.js";
-import {collection,addDoc} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import {collection,addDoc,onSnapshot,query,where} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 const SK='goldbizna_sales',DK='goldbizna_debts',CK='goldbizna_customers',PK='goldbizna_debt_payments';
-let sales=[],debts=[],customers=[],payments=[],selected=null;
+const companyId=new URLSearchParams(location.search).get('companyId')||'';
+const salesRef=collection(db,'sales'),customersRef=collection(db,'customers');
+const salesSource=companyId?query(salesRef,where('companyId','==',companyId)):salesRef;
+const customersSource=companyId?query(customersRef,where('companyId','==',companyId)):customersRef;
+let sales=[],debts=[],customers=[],payments=[],selected=null,cloudSales=[],cloudCustomers=[];
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toFixed(2);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
-function load(){try{sales=JSON.parse(localStorage.getItem(SK)||'[]');debts=JSON.parse(localStorage.getItem(DK)||'[]');customers=JSON.parse(localStorage.getItem(CK)||'[]');payments=JSON.parse(localStorage.getItem(PK)||'[]')}catch(e){sales=[];debts=[];customers=[];payments=[]}for(const x of [sales,debts,customers,payments])if(!Array.isArray(x))x=[]}
+function load(){
+ let localSales=[],localCustomers=[];
+ try{
+  localSales=JSON.parse(localStorage.getItem(SK)||'[]');debts=JSON.parse(localStorage.getItem(DK)||'[]');
+  localCustomers=JSON.parse(localStorage.getItem(CK)||'[]');payments=JSON.parse(localStorage.getItem(PK)||'[]');
+ }catch(e){localSales=[];debts=[];localCustomers=[];payments=[]}
+ for(const x of [localSales,debts,localCustomers,payments])if(!Array.isArray(x))x.length=0;
+ const saleMap=new Map();
+ [...localSales,...cloudSales].forEach(s=>{if(s&&s.id)saleMap.set(String(s.id),s)});
+ sales=[...saleMap.values()];
+ const customerMap=new Map();
+ cloudCustomers.forEach(c=>customerMap.set(key(c),c));
+ localCustomers.forEach(c=>{if(!customerMap.has(key(c)))customerMap.set(key(c),c)});
+ customers=[...customerMap.values()];
+}
 function saveCustomers(){localStorage.setItem(CK,JSON.stringify(customers))}
 function key(c){return ((c.name||'')+'|'+(c.phone||'')).toLowerCase()}
 function build(){load();let map={};customers.forEach(c=>map[key(c)]={...c});
@@ -66,7 +84,13 @@ $('profileModal').style.display='flex'}
 $('rows').addEventListener('click',e=>{let b=e.target.closest('[data-open]');if(b)openProfile(b.dataset.open)});
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.section').forEach(x=>x.classList.remove('show'));b.classList.add('active');$(b.dataset.tab).classList.add('show')});
 $('search').oninput=render;$('refresh').onclick=render;$('close').onclick=()=>$('profileModal').style.display='none';$('newBtn').onclick=()=>$('newModal').style.display='flex';$('newClose').onclick=()=>$('newModal').style.display='none';
-$('saveCustomer').onclick=async()=>{let n=$('newName').value.trim(),p=$('newPhone').value.trim(),notes=$('newNotes').value.trim(),smsConsent=$('newSmsConsent').checked,whatsappConsent=$('newWhatsappConsent').checked;if(!n)return alert('Enter customer name');build();if(customers.some(c=>key(c)===key({name:n,phone:p})))return alert('Customer already exists');const record={name:n,phone:p,notes,smsConsent,whatsappConsent,createdAt:new Date().toISOString()};try{const ref=await addDoc(collection(db,'customers'),record);customers.push({id:ref.id,...record});}catch(e){console.error('Customer cloud save failed:',e);return alert('Could not save customer to Firebase: '+(e.message||e.code));}saveCustomers();$('newName').value='';$('newPhone').value='';$('newNotes').value='';$('newSmsConsent').checked=false;$('newWhatsappConsent').checked=false;$('newModal').style.display='none';render()};
+$('saveCustomer').onclick=async()=>{let n=$('newName').value.trim(),p=$('newPhone').value.trim(),notes=$('newNotes').value.trim(),smsConsent=$('newSmsConsent').checked,whatsappConsent=$('newWhatsappConsent').checked;if(!n)return alert('Enter customer name');build();if(customers.some(c=>key(c)===key({name:n,phone:p})))return alert('Customer already exists');const record={...(companyId?{companyId}:{}),name:n,phone:p,notes,smsConsent,whatsappConsent,createdAt:new Date().toISOString()};try{const ref=await addDoc(collection(db,'customers'),record);customers.push({id:ref.id,...record});}catch(e){console.error('Customer cloud save failed:',e);return alert('Could not save customer to Firebase: '+(e.message||e.code));}saveCustomers();$('newName').value='';$('newPhone').value='';$('newNotes').value='';$('newSmsConsent').checked=false;$('newWhatsappConsent').checked=false;$('newModal').style.display='none';render()};
+onSnapshot(customersSource,snapshot=>{
+ cloudCustomers=snapshot.docs.map(d=>({id:d.id,...d.data()}));render();
+},error=>{console.error('Live customer sync failed:',error);toast('Customer sync unavailable: '+(error.code||error.message));});
+onSnapshot(salesSource,snapshot=>{
+ cloudSales=snapshot.docs.map(d=>({id:d.id,...d.data()}));render();
+},error=>{console.error('Live sales sync failed:',error);toast('Sales sync unavailable: '+(error.code||error.message));});
 render();
 </script><script type="module" src="auth.js"></script>
 <script src="app-nav.js" defer></script>

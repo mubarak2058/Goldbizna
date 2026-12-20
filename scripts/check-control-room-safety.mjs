@@ -18,7 +18,7 @@ const checks = [
   ["Workspace fallback is restricted to the platform owner", control.includes('auth.currentUser?.uid!==PLATFORM_OWNER_UID')],
   ["Company invitation is a trusted server callable", backend.includes("exports.createCompanyInvitation") || backend.includes("createCompanyInvitation = onCall")],
   ["Legacy records are not silently migrated by Control Room", control.includes("Existing POS records are not moved or deleted.")],
-  ["Firestore rules still include the documented migration-phase legacy policy", rules.includes("allow read, write: if signedIn();")],
+  ["Firestore rules retain signed-in access for legacy POS collections during migration", /match \/inventory\/\{productId\}[\s\S]{0,180}allow read, create, update, delete: if signedIn\(\);/.test(rules) && rules.includes("sales") && rules.includes("customers")],
 ];
 
 let failed = 0;

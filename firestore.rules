@@ -36,8 +36,10 @@ service cloud.firestore {
       return platformOwner() || (
         activeMember(companyId)
         && (
-          ("permissions" in get(membershipPath(companyId)).data)
-            ? get(membershipPath(companyId)).data.permissions[moduleName][actionName] == true
+          ("permissions" in get(membershipPath(companyId)).data
+            && moduleName in get(membershipPath(companyId)).data.permissions)
+            ? (actionName in get(membershipPath(companyId)).data.permissions[moduleName]
+                && get(membershipPath(companyId)).data.permissions[moduleName][actionName] == true)
             : roleDefaultPermission(get(membershipPath(companyId)).data.role, actionName)
         )
       );

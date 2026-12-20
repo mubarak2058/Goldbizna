@@ -225,7 +225,7 @@ MABROUK TRADER'S — SAVINGS
 
 import{db}from"./firebase.js";
 import{
-collection,addDoc,getDocs,updateDoc,deleteDoc,doc
+collection,addDoc,onSnapshot,query,where,updateDoc,deleteDoc,doc
 }from"https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
 const companyId=new URLSearchParams(location.search).get("companyId")||"";

@@ -13,6 +13,7 @@ const nav = read("app-nav.js");
 const controlRoom = read("control-room.html");
 
 const checks = [
+  ["POS declares companyId before company-scoped Firestore queries", (() => { const declaration = pos.indexOf('const companyId=new URLSearchParams(location.search).get("companyId")||"";'); return declaration >= 0 && declaration < pos.indexOf("const salesSource=") && declaration < pos.indexOf("const debtsSource=") && declaration < pos.indexOf("const inventorySource="); })()],
   ["POS uses Firestore runTransaction for each sale", /await\s+runTransaction\s*\(\s*db\s*,\s*async\s+tx\s*=>/.test(pos)],
   ["POS checks invoice uniqueness inside the transaction", /const\s+saleSnap\s*=\s*await\s+tx\.get\(saleRef\)[\s\S]{0,300}saleSnap\.exists\(\)/.test(pos)],
   ["POS reads current inventory documents inside the transaction", /productRefs\.map\(entry\s*=>\s*tx\.get\(entry\.ref\)\)/.test(pos)],

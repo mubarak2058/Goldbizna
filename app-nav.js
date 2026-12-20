@@ -2,6 +2,8 @@
    Adds consistent page navigation without touching business logic or stored data. */
 (() => {
   const path = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  const companyId = new URLSearchParams(location.search).get('companyId') || '';
+  const companySuffix = companyId ? '?companyId=' + encodeURIComponent(companyId) : '';
   if (document.querySelector('.sidebar')) return;
 
   const links = [
@@ -29,7 +31,7 @@
   nav.className = 'nav';
   links.forEach(([href,glyph,label]) => {
     const a = document.createElement('a');
-    a.href = href;
+    a.href = href + companySuffix;
     a.innerHTML = '<span class="nav-icon" aria-hidden="true"></span>';
     a.querySelector('.nav-icon').textContent = glyph;
     a.append(document.createTextNode(label));

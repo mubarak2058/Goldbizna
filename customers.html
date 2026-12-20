@@ -59,6 +59,12 @@ function load(){
  if(!Array.isArray(debts))debts=[];
  if(!Array.isArray(localCustomers))localCustomers=[];
  if(!Array.isArray(payments))payments=[];
+ if(companyId){
+  localSales=localSales.filter(x=>x&&x.companyId===companyId);
+  debts=debts.filter(x=>x&&x.companyId===companyId);
+  localCustomers=localCustomers.filter(x=>x&&x.companyId===companyId);
+  payments=payments.filter(x=>x&&x.companyId===companyId);
+ }
  const saleMap=new Map();
  [...localSales,...cloudSales].forEach(s=>{if(s&&s.id)saleMap.set(String(s.id),s)});
  sales=[...saleMap.values()];
@@ -67,7 +73,12 @@ function load(){
  localCustomers.forEach(c=>{if(!customerMap.has(key(c)))customerMap.set(key(c),c)});
  customers=[...customerMap.values()];
 }
-function saveCustomers(){localStorage.setItem(CK,JSON.stringify(customers))}
+function saveCustomers(){
+ let existing=[];try{existing=JSON.parse(localStorage.getItem(CK)||'[]')}catch(e){existing=[]}
+ if(!Array.isArray(existing))existing=[];
+ const records=companyId?[...existing.filter(x=>x&&x.companyId!==companyId),...customers]:customers;
+ localStorage.setItem(CK,JSON.stringify(records));
+}
 function key(c){return ((c.name||'')+'|'+(c.phone||'')).toLowerCase()}
 function build(){load();let map={};customers.forEach(c=>map[key(c)]={...c});
 sales.forEach(s=>{let k=key({name:s.customerName||'Walk-in Customer',phone:s.mobile||''});if(!map[k])map[k]={id:'CUS-'+Date.now()+'-'+Object.keys(map).length,name:s.customerName||'Walk-in Customer',phone:s.mobile||'',notes:''}});

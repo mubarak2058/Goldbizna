@@ -1,7 +1,13 @@
-name: Deploy Firebase Backend
+name: Validate and optionally deploy Firebase Backend
 
 on:
   workflow_dispatch:
+    inputs:
+      attempt_cloud_functions_deploy:
+        description: "Only enable if the Firebase project already permits Cloud Functions deployment. Leave unchecked on Spark / no-billing."
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - Main
@@ -13,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -30,23 +36,36 @@ jobs:
       - name: Run backend regression tests
         run: node --test functions/test/*.test.js
 
+      - name: Explain why deployment was skipped
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.attempt_cloud_functions_deploy != true }}
+        run: |
+          echo "Backend source checks passed."
+          echo "Cloud Functions deployment was intentionally skipped."
+          echo "The goldbizna project is on Spark / no-billing; Cloud Functions deployment requires a compatible billing plan."
+          echo "No live backend functions were changed by this workflow run."
+
       - name: Validate Firebase service-account secret
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_cloud_functions_deploy == true }}
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA }}
         run: |
           node -e 'const raw = process.env.FIREBASE_SERVICE_ACCOUNT; if (!raw) { console.error("Missing GitHub Actions secret FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA."); process.exit(1); } let key; try { key = JSON.parse(raw); } catch (_) { console.error("FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA must contain the full service-account JSON text, not a ZIP, downloaded file bytes, or a partial key."); process.exit(1); } if (!key.project_id || !key.client_email || !key.private_key) { console.error("The service-account JSON is missing project_id, client_email, or private_key."); process.exit(1); } if (key.project_id !== "goldbizna") { console.error("The service-account key belongs to project " + key.project_id + ", not goldbizna."); process.exit(1); } console.log("Service-account JSON format and project ID verified.");'
 
       - name: Authenticate to Google Cloud
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_cloud_functions_deploy == true }}
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA }}
 
       - name: Install Firebase CLI
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_cloud_functions_deploy == true }}
         run: npm install --global firebase-tools
 
       - name: Install function dependencies
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_cloud_functions_deploy == true }}
         working-directory: functions
         run: npm install --omit=dev
 
-      - name: Deploy Cloud Functions and Firestore security rules
+      - name: Deploy Cloud Functions only
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.attempt_cloud_functions_deploy == true }}
         run: firebase deploy --only functions --project goldbizna --non-interactive

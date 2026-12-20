@@ -6,6 +6,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const pos = read("pos.html");
 const inventory = read("inventory.html");
+const customers = read("customers.html");
 
 const checks = [
   ["POS uses Firestore runTransaction for each sale", /await\s+runTransaction\s*\(\s*db\s*,\s*async\s+tx\s*=>/.test(pos)],
@@ -17,6 +18,11 @@ const checks = [
   ["Company-specific POS sales carry their company ID", /const\s+sale\s*=\s*\{id:invoiceNo,\.\.\.\(companyId\?\{companyId\}:\{\}\)/.test(pos)],
   ["Inventory listener filters by company ID and uses live snapshots", /query\(inventoryRef,where\("companyId","==",companyId\)\)/.test(inventory) && /onSnapshot\(inventorySource/.test(inventory)],
   ["New inventory products retain their company ID", /\.\.\.\(companyId\?\{companyId\}:\{\}\)/.test(inventory)],
+  ["Inventory edits use a Firestore transaction", /runTransaction/.test(inventory) && /await\s+runTransaction\(db,async\s+tx\s*=>/.test(inventory)],
+  ["Inventory edit transaction reads the latest product before updating", /const\s+latest\s*=\s*await\s+tx\.get\(productRef\)/.test(inventory) && /tx\.update\(productRef/.test(inventory)],
+  ["Customers page listens for live customer and sales changes", /onSnapshot\(customersSource/.test(customers) && /onSnapshot\(salesSource/.test(customers)],
+  ["Company-specific customer and sales views are filtered by company ID", /where\('companyId',\s*'==',\s*companyId\)/.test(customers)],
+  ["New customer records keep their company ID", /\.\.\.\(companyId\?\{companyId\}:\{\}\)/.test(customers)],
 ];
 
 let failed = 0;

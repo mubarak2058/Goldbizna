@@ -99,13 +99,19 @@ th,td{text-align:left;padding:13px 15px;border-bottom:1px solid #edf0ed;font-siz
 
 <div class="toast" id="toast"></div>
 
-<script>
+<script type="module">
+import {db} from "./firebase.js";
+import {collection,doc,onSnapshot,query,where,runTransaction} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+const companyId=new URLSearchParams(location.search).get("companyId")||"";
+const debtsRef=collection(db,"debts");
+const debtsSource=companyId?query(debtsRef,where("companyId","==",companyId)):debtsRef;
+let cloudDebts=[];
 const DK='goldbizna_debts',PK='goldbizna_debt_payments';
 let debts=[],selected=null;
 const $=id=>document.getElementById(id);
 const money=n=>Number(n||0).toFixed(2);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
-function load(){try{debts=JSON.parse(localStorage.getItem(DK)||'[]')}catch(e){debts=[]}if(!Array.isArray(debts))debts=[]}
+function load(){debts=cloudDebts.slice();if(!companyId){let local=[];try{local=JSON.parse(localStorage.getItem(DK)||'[]')}catch(e){}if(Array.isArray(local)){const map=new Map(debts.map(d=>[String(d.id),d]));local.forEach(d=>{if(d&&d.id&&!map.has(String(d.id)))map.set(String(d.id),d)});debts=[...map.values()]}}}
 function save(){localStorage.setItem(DK,JSON.stringify(debts))}
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.tt);window.tt=setTimeout(()=>$('toast').style.display='none',1800)}
 function isOverdue(d){return Number(d.balance||0)>0&&d.dueDate&&new Date(d.dueDate+'T23:59:59')<new Date()}
@@ -140,23 +146,42 @@ function openPayment(id){
  $('debtInfo').textContent=`${selected.customerName} • ${selected.id} • Balance: KSh ${money(selected.balance)}`;
  $('payModal').style.display='flex';
 }
-function recordPayment(){
+async function recordPayment(){
  if(!selected)return;
- const amount=Number($('amount').value||0);
+ const current={...selected},amount=Number($('amount').value||0);
  if(amount<=0)return toast('Enter a payment amount');
- if(amount>Number(selected.balance)+.009)return toast('Payment is greater than the balance');
- const method=$('method').value,ref=$('ref').value.trim(),oldBalance=Number(selected.balance);
- selected.paid=Number(selected.paid||0)+amount;selected.balance=Math.max(0,oldBalance-amount);
- const payments=JSON.parse(localStorage.getItem(PK)||'[]');
- const payment={id:'PAY-'+Date.now(),date:new Date().toISOString(),invoice:selected.id,customerName:selected.customerName,amount,method,reference:ref,balanceAfter:selected.balance};
- payments.push(payment);localStorage.setItem(PK,JSON.stringify(payments));save();
- $('payModal').style.display='none';
- $('receiptText').innerHTML=`<b>Payment No.:</b> ${esc(payment.id)}<br><b>Invoice:</b> ${esc(selected.id)}<br><b>Customer:</b> ${esc(selected.customerName)}<br><b>Date:</b> ${new Date(payment.date).toLocaleString()}<br><b>Method:</b> ${esc(method)}<br><b>Reference:</b> ${esc(ref||'—')}<br><b>Amount Received:</b> <strong>KSh ${money(amount)}</strong><br><b>Balance Remaining:</b> <strong>KSh ${money(selected.balance)}</strong>`;
- $('receiptModal').style.display='flex';render();toast('Payment recorded');
+ if(amount>Number(current.balance)+.009)return toast('Payment is greater than the balance');
+ const method=$('method').value,ref=$('ref').value.trim();
+ const payment={id:'PAY-'+Date.now()+'-'+Math.floor(Math.random()*10000),date:new Date().toISOString(),invoice:current.id,customerName:current.customerName,amount,method,reference:ref};
+ const debtRef=doc(db,'debts',String(current.id)),paymentRef=doc(db,'debtPayments',payment.id);
+ $('save').disabled=true;
+ try{
+  const result=await runTransaction(db,async tx=>{
+   const snap=await tx.get(debtRef);
+   const latest=snap.exists()?snap.data():current;
+   const balance=Number(latest.balance||0);
+   if(amount>balance+.009)throw new Error('The balance changed on another device. Refresh and try again.');
+   const paid=Number(latest.paid||0)+amount,nextBalance=Math.max(0,balance-amount);
+   const nextStatus=nextBalance<=.009?'PAID':'OPEN';
+   if(!snap.exists())tx.set(debtRef,{...current,...(companyId?{companyId}:{})});
+   tx.update(debtRef,{paid,balance:nextBalance,status:nextStatus,updatedAt:new Date().toISOString()});
+   tx.set(paymentRef,{...payment,...(companyId?{companyId}:{}),balanceAfter:nextBalance});
+   return nextBalance;
+  });
+  $('payModal').style.display='none';
+  $('receiptText').innerHTML='<b>Payment No.:</b> '+esc(payment.id)+'<br><b>Invoice:</b> '+esc(current.id)+'<br><b>Customer:</b> '+esc(current.customerName)+'<br><b>Date:</b> '+new Date(payment.date).toLocaleString()+'<br><b>Method:</b> '+esc(method)+'<br><b>Reference:</b> '+esc(ref||'—')+'<br><b>Amount Received:</b> <strong>KSh '+money(amount)+'</strong><br><b>Balance Remaining:</b> <strong>KSh '+money(result)+'</strong>';
+  $('receiptModal').style.display='flex';toast('Payment recorded in Firebase');
+ }catch(e){console.error(e);toast('Payment not saved: '+(e.message||e.code))}
+ finally{$('save').disabled=false}
 }
 $('rows').addEventListener('click',e=>{const b=e.target.closest('[data-pay]');if(b)openPayment(b.dataset.pay)});
 $('save').onclick=recordPayment;$('refresh').onclick=render;$('search').oninput=render;$('status').onchange=render;
 $('close').onclick=()=>$('payModal').style.display='none';$('closeReceipt').onclick=()=>$('receiptModal').style.display='none';
+onSnapshot(debtsSource,snapshot=>{
+ cloudDebts=snapshot.docs.map(d=>({id:d.id,...d.data()}));
+ localStorage.setItem(DK,JSON.stringify(cloudDebts));
+ render();
+},error=>{console.error('Live debt sync failed:',error);toast('Debt sync failed: '+(error.code||error.message))});
 render();
 </script>
 <script src="app-nav.js" defer></script>

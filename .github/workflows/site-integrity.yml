@@ -1,0 +1,39 @@
+name: Site integrity checks
+
+on:
+  push:
+    branches:
+      - Main
+    paths:
+      - "**.html"
+      - "**.js"
+      - "**.css"
+      - "scripts/**"
+      - ".github/workflows/site-integrity.yml"
+  pull_request:
+    paths:
+      - "**.html"
+      - "**.js"
+      - "**.css"
+      - "scripts/**"
+      - ".github/workflows/site-integrity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check local HTML links and assets
+        run: node scripts/check-site-integrity.mjs
+      - name: Check JavaScript syntax
+        run: |
+          find . -type f -name "*.js" -not -path "./node_modules/*" -print0 | xargs -0 -n1 node --check

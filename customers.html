@@ -42,7 +42,9 @@ input,button{height:42px;border:1px solid #ccd4cc;border-radius:7px;padding:0 12
 import {db} from "./firebase.js";
 import {collection,addDoc,onSnapshot,query,where,serverTimestamp} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 const SK='goldbizna_sales',DK='goldbizna_debts',CK='goldbizna_customers',PK='goldbizna_debt_payments';
-const companyId=new URLSearchParams(location.search).get('companyId')||'';\nlet sales=[],debts=[],customers=[],payments=[],selected=null;\nconst source=name=>{const ref=collection(db,name);return companyId?query(ref,where('companyId','==',companyId)):ref};
+const companyId=new URLSearchParams(location.search).get('companyId')||'';
+let sales=[],debts=[],customers=[],payments=[],selected=null;
+const source=name=>{const ref=collection(db,name);return companyId?query(ref,where('companyId','==',companyId)):ref};
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toFixed(2);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 function key(c){return ((c.name||'')+'|'+(c.phone||'')).toLowerCase()}
@@ -66,6 +68,10 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelect
 $('search').oninput=render;$('refresh').onclick=render;$('close').onclick=()=>$('profileModal').style.display='none';$('newBtn').onclick=()=>$('newModal').style.display='flex';$('newClose').onclick=()=>$('newModal').style.display='none';
 $('saveCustomer').onclick=async()=>{let n=$('newName').value.trim(),p=$('newPhone').value.trim(),notes=$('newNotes').value.trim(),smsConsent=$('newSmsConsent').checked,whatsappConsent=$('newWhatsappConsent').checked;if(!n)return alert('Enter customer name');build();if(customers.some(c=>key(c)===key({name:n,phone:p})))return alert('Customer already exists');const record={...(companyId?{companyId}:{}),name:n,phone:p,notes,smsConsent,whatsappConsent,createdAt:new Date().toISOString(),createdAtServer:serverTimestamp()};try{const ref=await addDoc(collection(db,'customers'),record);customers.push({id:ref.id,...record});}catch(e){console.error('Customer cloud save failed:',e);return alert('Could not save customer to Firebase: '+(e.message||e.code));}$('newName').value='';$('newPhone').value='';$('newNotes').value='';$('newSmsConsent').checked=false;$('newWhatsappConsent').checked=false;$('newModal').style.display='none';render()};
 render();
+onSnapshot(source('customers'),snap=>{customers=snap.docs.map(d=>({id:d.id,...d.data()}));render()},err=>{console.error('Firebase customers read failed',err);$('rows').innerHTML='<tr><td colspan="7" class="empty">Customer records unavailable from Firebase: '+esc(err.message||err.code)+'</td></tr>'});
+onSnapshot(source('sales'),snap=>{sales=snap.docs.map(d=>({id:d.id,...d.data()}));render()},err=>{console.error('Firebase sales read failed',err)});
+onSnapshot(source('debts'),snap=>{debts=snap.docs.map(d=>({id:d.id,...d.data()}));render()},err=>{console.error('Firebase credit read failed',err)});
+onSnapshot(source('debtPayments'),snap=>{payments=snap.docs.map(d=>({id:d.id,...d.data()}));render()},err=>{console.error('Firebase repayment read failed',err)});
 </script><script type="module" src="auth.js"></script>
 <script src="app-nav.js" defer></script>
 

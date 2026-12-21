@@ -131,7 +131,7 @@ function localKey(d){const x=new Date(d);return isNaN(x)?'':x.getFullYear()+'-'+
 function todayKey(){return localKey(new Date())}
 function allSales(){return sales().slice().sort((a,b)=>new Date(b.date)-new Date(a.date))}
 function todaySales(){return sales().filter(s=>localKey(s.date)===todayKey())}
-function stockValue(){return inventory().reduce((n,p)=>n+pstock(p)*pprice(p),0)}
+function stockValue(){return inventory().reduce((n,p)=>n+pstock(p)*Math.max(0,costPrice(p)||0),0)}
 function costPrice(p){return Number(p?.costPrice??p?.cost??p?.buyingPrice??p?.purchasePrice??NaN)}
 function saleProfit(s){
  return (s.items||[]).reduce((n,i)=>{
@@ -210,7 +210,7 @@ $('toDate').addEventListener('change',()=>{try{loadDashboardData();renderReport(
 <!-- MT_DASHBOARD_CLOUD_BRIDGE: live Firebase data bridge; keeps local fallback intact. -->
 <script type="module">
 import { app, db } from "./firebase.js";
-import { collection, onSnapshot } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { collection, onSnapshot, query, where } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
 const status = document.createElement("section");
 status.id = "cloudDataStatus";
@@ -220,7 +220,7 @@ status.innerHTML = "<b>Cloud data connection:</b> Connecting to Firebase…";
 const main = document.querySelector("main.main");
 if (main) main.insertBefore(status, main.firstChild);
 
-let inventoryReady = false;
+const companyId = new URLSearchParams(location.search).get("companyId") || "";\nfunction source(name){const ref=collection(db,name);return companyId?query(ref,where("companyId","==",companyId)):ref;}\nlet inventoryReady = false;
 let salesReady = false;
 let inventoryUnsub = null;
 let salesUnsub = null;
@@ -236,7 +236,7 @@ function writeCache(key, rows) {
   catch (e) { console.warn("Dashboard cache update skipped", e); }
 }
 try {
-  inventoryUnsub = onSnapshot(collection(db, "inventory"), snap => {
+  inventoryUnsub = onSnapshot(source("inventory"), snap => {
     writeCache("goldbizna_inventory", snap.docs.map(d => ({id:d.id,...d.data()})));
     inventoryReady = true;
     updateStatus();
@@ -246,7 +246,7 @@ try {
     updateStatus("Inventory could not be read from Firebase (" + (err.code || "error") + "). Existing local figures are retained.");
   });
 
-  salesUnsub = onSnapshot(collection(db, "sales"), snap => {
+  salesUnsub = onSnapshot(source("sales"), snap => {
     writeCache("goldbizna_sales", snap.docs.map(d => ({id:d.id,...d.data()})));
     salesReady = true;
     updateStatus();

@@ -73,6 +73,21 @@ service cloud.firestore {
       allow read, create, update, delete: if signedIn();
     }
 
+    match /purchases/{purchaseId} {
+      allow read, create: if signedIn();
+      allow update, delete: if false; // Purchase history is append-only.
+    }
+
+    match /suppliers/{supplierId} {
+      allow read, create, update: if signedIn();
+      allow delete: if false;
+    }
+
+    match /stockMovements/{movementId} {
+      allow read, create: if signedIn();
+      allow update, delete: if false; // Stock movement history is append-only.
+    }
+
     match /sales/{saleId} {
       allow read, create, update, delete: if signedIn();
     }

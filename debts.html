@@ -101,7 +101,7 @@ th,td{text-align:left;padding:13px 15px;border-bottom:1px solid #edf0ed;font-siz
 
 <script type="module">
 import { db } from './firebase.js';
-import { collection, onSnapshot, query, where, doc, getDoc, setDoc, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+import { collection, onSnapshot, query, where, doc, getDoc, getDocs, setDoc, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
 const DK='goldbizna_debts',PK='goldbizna_debt_payments',companyId=new URLSearchParams(location.search).get('companyId')||'';
 let debts=[],selected=null,cloudReady=false;
 const $=id=>document.getElementById(id),money=n=>Number(n||0).toFixed(2);
@@ -131,6 +131,24 @@ async function recordPayment(){
  }catch(e){console.error('Debt payment save failed',e);toast('Payment not saved: '+(e.message||e.code||'Firebase error'))}
  finally{btn.disabled=false;btn.textContent='Record Payment'}
 }
+async function backfillCreditSales(){
+ // Repair older credit sales that exist in /sales but do not yet have a matching /debts record.
+ const salesSource=companyId?query(collection(db,'sales'),where('companyId','==',companyId)):collection(db,'sales');
+ const snap=await getDocs(salesSource);
+ let repaired=0;
+ for(const saleDoc of snap.docs){
+  const sale={id:saleDoc.id,...saleDoc.data()};
+  if(String(sale.paymentMethod||'').toLowerCase()!=='credit'&&String(sale.status||'').toUpperCase()!=='CREDIT')continue;
+  const debtRef=doc(db,'debts',String(sale.id));
+  const existing=await getDoc(debtRef);
+  if(existing.exists())continue;
+  const amount=Number(sale.total||sale.due||0);
+  if(!(amount>0))continue;
+  await setDoc(debtRef,{...(sale.companyId?{companyId:sale.companyId}:{}),id:String(sale.id),saleId:String(sale.id),customerName:sale.customerName||'Customer',mobile:sale.mobile||'',date:sale.date||new Date().toISOString(),amount,paid:0,balance:amount,dueDate:sale.dueDate||'',status:'OPEN',recoveredFromSale:true,createdAt:serverTimestamp()});
+  repaired++;
+ }
+ if(repaired)toast('Recovered '+repaired+' missing credit record(s)');
+}
 async function migrateLocalRecords(){
  if(localStorage.getItem('mabrouk_debts_cloud_migrated')==='yes')return;
  let oldDebts=[],oldPayments=[];try{oldDebts=JSON.parse(localStorage.getItem(DK)||'[]')}catch{}try{oldPayments=JSON.parse(localStorage.getItem(PK)||'[]')}catch{}
@@ -144,6 +162,7 @@ $('save').onclick=recordPayment;$('refresh').onclick=render;$('search').oninput=
 const debtSource=companyId?query(collection(db,'debts'),where('companyId','==',companyId)):collection(db,'debts');
 onSnapshot(debtSource,snap=>{debts=snap.docs.map(d=>({id:d.id,...d.data()}));cloudReady=true;render()},err=>{console.error('Cloud debts unavailable',err);toast('Firebase debts unavailable: '+(err.code||err.message))});
 migrateLocalRecords().catch(e=>{console.error('Debt migration failed',e);toast('Existing local debts were not fully synced: '+(e.message||e.code||''))});
+backfillCreditSales().catch(e=>{console.error('Credit sale recovery failed',e);toast('Could not recover older credit sales: '+(e.message||e.code||''))});
 </script>
 <script src="app-nav.js" defer></script>
 

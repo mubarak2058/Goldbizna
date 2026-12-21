@@ -150,6 +150,7 @@ function startInventoryListener(){
   unsubscribeInventory=onSnapshot(inventorySource,snap=>{
     products=snap.docs.map(d=>({id:d.id,...d.data()}));
     products.sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
+    renderIntelligence();
     setCloudStatus('☁ Cloud inventory connected',true);
     $('authNote').style.display='none';
     render();

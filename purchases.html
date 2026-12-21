@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MABROUK TRADER'S - Purchase Management</title>
+<link rel="stylesheet" href="premium.css?v=2026-11-24-fit22-fit">
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#f5f7f6;color:#241f20}.top{height:62px;background:#c90024;color:#fff;display:flex;align-items:center;padding:0 20px;font-weight:900;position:sticky;top:0;z-index:5}.top small{font-weight:400;margin-left:18px}.page{max-width:1250px;margin:auto;padding:24px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}.head h1{font-size:26px}.muted{color:#777;font-size:12px;margin-top:5px}.btn{border:0;border-radius:7px;padding:10px 14px;background:#c90024;color:#fff;font-weight:700;cursor:pointer}.btn.alt{background:#fff;color:#333;border:1px solid #ddd}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.card,.panel{background:#fff;border:1px solid #e6e6e6;border-radius:10px;padding:16px}.card small{color:#777}.card b{display:block;font-size:21px;color:#c90024;margin-top:7px}.layout{display:grid;grid-template-columns:minmax(300px,1.1fr) minmax(280px,.9fr);gap:15px}.panel h2{font-size:17px;margin-bottom:14px}.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-size:12px;font-weight:700;color:#555;margin-bottom:6px}.field input,.field select{width:100%;padding:11px;border:1px solid #d8d8d8;border-radius:7px;background:#fff}.wide{grid-column:1/-1}.hint{font-size:11px;color:#777;margin-top:5px}.preview{background:#fff4f5;border:1px solid #f3cbd2;border-radius:8px;padding:12px;font-size:13px;line-height:1.8;margin:12px 0}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:11px;border-bottom:1px solid #eee;font-size:12px}th{background:#fafafa;color:#666}.status{font-size:12px;margin:12px 0;color:#087a0b}.empty{text-align:center;color:#888;padding:25px}.supplierrow{display:flex;gap:8px}.supplierrow input{flex:1;min-width:0;padding:10px;border:1px solid #ddd;border-radius:7px}@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}@media(max-width:480px){.page{padding:12px}.form{grid-template-columns:1fr}.wide{grid-column:auto}.top{padding:0 12px}.top small{display:none}}
+</style><script type="module" src="./auth.js"></script></head>
+<body><header class="top">MABROUK TRADER'S <small>Purchase & Supplier Management</small></header>
+<main class="page">
+<div class="head"><div><h1>Purchase Management</h1><p class="muted">Record supplier purchases, track each batch cost and update stock safely.</p></div><div><a href="inventory.html" style="color:#c90024;font-weight:700">← Back to Inventory</a></div></div>
+<div class="grid">
+<div class="card"><small>Total purchase records</small><b id="purchaseCount">0</b></div>
+<div class="card"><small>Total purchase spend</small><b id="purchaseSpend">KSh 0.00</b></div>
+<div class="card"><small>Units purchased</small><b id="unitsBought">0</b></div>
+<div class="card"><small>Suppliers</small><b id="supplierCount">0</b></div>
+</div>
+<div id="status" class="status">Connecting to Firebase…</div>
+<div class="layout">
+<section class="panel"><h2>＋ Record a stock purchase</h2>
+<div class="form">
+<div class="field wide"><label>Product</label><select id="product"><option value="">Loading products…</option></select></div>
+<div class="field"><label>Supplier</label><select id="supplier"><option value="">Walk-in / Other</option></select></div>
+<div class="field"><label>Invoice / Reference number</label><input id="reference" placeholder="Supplier invoice number"></div>
+<div class="field"><label>Quantity purchased</label><input id="qty" type="number" min="1" step="any" placeholder="e.g. 50"></div>
+<div class="field"><label>Buying price per unit (KSh)</label><input id="unitCost" type="number" min="0" step="0.01" placeholder="e.g. 85.00"></div>
+<div class="field"><label>New selling price (optional)</label><input id="sellingPrice" type="number" min="0" step="0.01" placeholder="Leave blank to keep current"></div>
+<div class="field"><label>Purchase date</label><input id="purchaseDate" type="date"></div>
+<div class="field wide"><label>Notes</label><input id="notes" placeholder="Delivery details, batch notes, etc."></div>
+</div>
+<div class="preview" id="preview">Enter quantity and buying price to see purchase total and updated average cost.</div>
+<button class="btn" id="savePurchase" type="button">Save purchase & update stock</button>
+<p class="hint">Saving records a separate purchase batch, adds the quantity to stock and recalculates the product's weighted-average buying cost. Existing sales are not changed.</p>
+</section>
+<section class="panel"><h2>＋ Add supplier</h2>
+<div class="field"><label>Supplier name</label><input id="supplierName" placeholder="Business / supplier name"></div>
+<div class="field" style="margin-top:10px"><label>Phone (optional)</label><input id="supplierPhone" type="tel" placeholder="07…"></div>
+<div class="field" style="margin-top:10px"><label>Email (optional)</label><input id="supplierEmail" type="email" placeholder="supplier@example.com"></div>
+<div class="field" style="margin-top:10px"><label>Location / address (optional)</label><input id="supplierLocation" placeholder="Town / address"></div>
+<button class="btn" id="saveSupplier" style="margin-top:13px">Save supplier</button>
+<div class="hint">Supplier details are saved in your Firebase database and can be selected for future purchases.</div>
+</section>
+</div>
+<section class="panel" style="margin-top:16px"><div class="head"><div><h2 style="margin:0">Purchase history</h2><p class="muted">Each record keeps its original batch quantity and buying price.</p></div><button class="btn alt" id="exportPurchases">Export CSV</button></div>
+<div class="tablewrap"><table><thead><tr><th>Date</th><th>Product</th><th>Supplier</th><th>Qty</th><th>Unit cost</th><th>Total</th><th>Reference</th><th>Batch</th></tr></thead><tbody id="purchaseRows"><tr><td colspan="8" class="empty">Loading purchases…</td></tr></tbody></table></div></section>
+</main>
+<script type="module">
+import {db} from './firebase.js';
+import {collection,doc,getDocs,onSnapshot,query,where,addDoc,runTransaction,serverTimestamp,orderBy} from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+const $=id=>document.getElementById(id), money=n=>'KSh '+Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const companyId=new URLSearchParams(location.search).get('companyId')||'';
+const col=name=>collection(db,name);
+const scoped=(name)=>companyId?query(col(name),where('companyId','==',companyId)):col(name);
+let products=[],suppliers=[],purchases=[];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+const nameOf=p=>p.name||p.productName||p.title||'Unnamed product';
+const stockOf=p=>Number(p.stock??p.quantity??p.qty??0);
+const costOf=p=>Number(p.costPrice??p.cost??p.buyingPrice??p.purchasePrice??0);
+const setStatus=(msg,ok=true)=>{$('status').textContent=msg;$('status').style.color=ok?'#087a0b':'#b42323'};
+function renderProducts(){const current=$('product').value;$('product').innerHTML='<option value="">Choose a product</option>'+products.map(p=>'<option value="'+esc(p.id)+'">'+esc(nameOf(p))+' — Stock '+stockOf(p)+' — Cost '+money(costOf(p))+'</option>').join('');if(products.some(p=>p.id===current))$('product').value=current;updatePreview()}
+function renderSuppliers(){const current=$('supplier').value;$('supplier').innerHTML='<option value="">Walk-in / Other</option>'+suppliers.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');if(suppliers.some(s=>s.id===current))$('supplier').value=current;$('supplierCount').textContent=suppliers.length}
+function updatePreview(){const p=products.find(x=>x.id===$('product').value),q=Number($('qty').value),c=Number($('unitCost').value);if(!p||!q||q<=0||!Number.isFinite(c)||c<0){$('preview').textContent='Enter quantity and buying price to see purchase total and updated average cost.';return}const old=stockOf(p),oldCost=costOf(p),newAvg=((old*oldCost)+(q*c))/(old+q);$('preview').innerHTML='Purchase total: <b>'+money(q*c)+'</b><br>Stock after purchase: <b>'+ (old+q)+'</b> units<br>Weighted-average buying cost: <b>'+money(newAvg)+'</b> per unit<br>Previous average cost: '+money(oldCost)}
+['product','qty','unitCost','sellingPrice'].forEach(id=>$(id).addEventListener('input',updatePreview));
+$('purchaseDate').value=new Date().toISOString().slice(0,10);
+function renderPurchases(){const sorted=[...purchases].sort((a,b)=>String(b.purchaseDate||'').localeCompare(String(a.purchaseDate||'')));$('purchaseCount').textContent=sorted.length;$('purchaseSpend').textContent=money(sorted.reduce((n,p)=>n+Number(p.totalCost||0),0));$('unitsBought').textContent=sorted.reduce((n,p)=>n+Number(p.quantity||0),0);$('purchaseRows').innerHTML=sorted.length?sorted.map(p=>'<tr><td>'+esc(p.purchaseDate||'')+'</td><td>'+esc(p.productName||'')+'</td><td>'+esc(p.supplierName||'Other')+'</td><td>'+Number(p.quantity||0)+'</td><td>'+money(p.unitCost)+'</td><td><b>'+money(p.totalCost)+'</b></td><td>'+esc(p.reference||'—')+'</td><td>'+esc(p.batchNo||'')+'</td></tr>').join(''):'<tr><td colspan="8" class="empty">No purchase records yet.</td></tr>'}
+$('saveSupplier').addEventListener('click',async()=>{const name=$('supplierName').value.trim();if(!name)return alert('Enter supplier name.');try{const data={name,phone:$('supplierPhone').value.trim(),email:$('supplierEmail').value.trim(),location:$('supplierLocation').value.trim(),createdAt:serverTimestamp(),...(companyId?{companyId}:{})};const ref=await addDoc(col('suppliers'),data);suppliers.push({id:ref.id,...data});renderSuppliers();$('supplier').value=ref.id;['supplierName','supplierPhone','supplierEmail','supplierLocation'].forEach(id=>$(id).value='');setStatus('Supplier saved.')}catch(e){console.error(e);setStatus('Supplier save failed: '+(e.message||e.code),false);alert('Could not save supplier. Check Firestore permissions. '+(e.message||e.code||''))}});
+$('savePurchase').addEventListener('click',async()=>{const p=products.find(x=>x.id===$('product').value),qty=Number($('qty').value),unitCost=Number($('unitCost').value),sellingRaw=$('sellingPrice').value,sellingPrice=sellingRaw===''?null:Number(sellingRaw),supplier=suppliers.find(x=>x.id===$('supplier').value),purchaseDate=$('purchaseDate').value,reference=$('reference').value.trim(),notes=$('notes').value.trim();if(!p)return alert('Choose a product.');if(!Number.isFinite(qty)||qty<=0)return alert('Enter a valid quantity.');if(!Number.isFinite(unitCost)||unitCost<0)return alert('Enter a valid buying price.');if(sellingPrice!==null&&(!Number.isFinite(sellingPrice)||sellingPrice<0))return alert('Enter a valid selling price.');if(!purchaseDate)return alert('Choose purchase date.');const totalCost=qty*unitCost;if(!confirm('Record '+qty+' units of '+nameOf(p)+' at '+money(unitCost)+' each? Total '+money(totalCost)+'. Stock will increase automatically.'))return;const btn=$('savePurchase');btn.disabled=true;btn.textContent='Saving purchase…';try{const batchNo='BATCH-'+Date.now().toString(36).toUpperCase();const purchaseRef=doc(col('purchases'));const productRef=doc(db,'inventory',p.id);await runTransaction(db,async tx=>{const snap=await tx.get(productRef);if(!snap.exists())throw new Error('Product no longer exists. Refresh and try again.');const data=snap.data(),oldQty=stockOf(data),oldCost=costOf(data),nextQty=oldQty+qty,nextAvg=nextQty>0?((oldQty*oldCost)+(qty*unitCost))/nextQty:unitCost;const purchase={...(companyId?{companyId}:{}),productId:p.id,productName:nameOf(data),supplierId:supplier?.id||'',supplierName:supplier?.name||'Walk-in / Other',quantity:qty,unitCost,totalCost,purchaseDate,reference,notes,batchNo,createdAt:serverTimestamp(),createdBy:localStorage.getItem('goldbizna_username')||'User'};tx.update(productRef,{stock:nextQty,costPrice:nextAvg,...(sellingPrice!==null?{price:sellingPrice}:{}),updatedAt:serverTimestamp(),lastPurchaseAt:serverTimestamp(),lastPurchaseCost:unitCost});tx.set(purchaseRef,purchase);const movementRef=doc(col('stockMovements'));tx.set(movementRef,{...(companyId?{companyId}:{}),type:'PURCHASE',productId:p.id,productName:nameOf(data),quantity:qty,unitCost,totalCost,batchNo,purchaseId:purchaseRef.id,createdAt:serverTimestamp(),movementDate:purchaseDate,notes});});$('qty').value='';$('unitCost').value='';$('sellingPrice').value='';$('reference').value='';$('notes').value='';updatePreview();setStatus('Purchase saved. Stock and weighted-average buying cost updated.')}catch(e){console.error(e);setStatus('Purchase failed: '+(e.message||e.code),false);alert('Purchase was not saved. '+(e.message||e.code||'Unknown error'))}finally{btn.disabled=false;btn.textContent='Save purchase & update stock'}});
+$('exportPurchases').addEventListener('click',()=>{const rows=[['Date','Product','Supplier','Quantity','Unit cost','Total cost','Reference','Batch'],...purchases.map(p=>[p.purchaseDate,p.productName,p.supplierName,p.quantity,p.unitCost,p.totalCost,p.reference,p.batchNo])];const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=u;a.download='MABROUK-purchases-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(u)});
+onSnapshot(scoped('inventory'),snap=>{products=snap.docs.map(d=>({id:d.id,...d.data()}));renderProducts();setStatus('Firebase inventory connected')},e=>setStatus('Inventory read failed: '+(e.message||e.code),false));
+onSnapshot(scoped('suppliers'),snap=>{suppliers=snap.docs.map(d=>({id:d.id,...d.data()}));renderSuppliers()},e=>setStatus('Supplier access failed: '+(e.message||e.code),false));
+onSnapshot(scoped('purchases'),snap=>{purchases=snap.docs.map(d=>({id:d.id,...d.data()}));renderPurchases()},e=>setStatus('Purchase history access failed: '+(e.message||e.code),false));
+</script></body></html>

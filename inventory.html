@@ -76,7 +76,11 @@ const inventorySource=companyId?query(inventoryRef,where("companyId","==",compan
 const $=id=>document.getElementById(id);
 
 let products=[];
+let salesRecords=[];
+let stockMovements=[];
 let unsubscribeInventory=null;
+let unsubscribeSales=null;
+let unsubscribeMovements=null;
 
 const money=n=>'KSh '+Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 function nameOf(p){return p?.name||p?.productName||p?.title||'Unnamed Product'}
@@ -120,7 +124,7 @@ function render(){
 
 function renderIntelligence(){
  const now=Date.now(),cutoff=now-30*86400000;const sold=new Map(),profitByProduct=new Map();let units=0;
- salesRecords.forEach(s=>{const dt=new Date(s.date||s.createdAt?.toDate?.()||0).getTime();if(!Number.isFinite(dt)||dt<cutoff)return;(s.items||[]).forEach(it=>{const id=it.productId;if(!id)return;const q=Number(it.qty||0);sold.set(id,(sold.get(id)||0)+q);profitByProduct.set(id,(profitByProduct.get(id)||0)+Number(it.profit||0));units+=q;});});
+ salesRecords.forEach(s=>{const rawDate=s.date||s.saleDate||s.createdAt;const dt=rawDate?.toDate?rawDate.toDate().getTime():new Date(rawDate||0).getTime();if(!Number.isFinite(dt)||dt<cutoff)return;(s.items||[]).forEach(it=>{const id=it.productId;if(!id)return;const q=Number(it.qty||0);sold.set(id,(sold.get(id)||0)+q);profitByProduct.set(id,(profitByProduct.get(id)||0)+Number(it.profit||0));units+=q;});});
  const invest=products.reduce((n,p)=>n+stockOf(p)*costOf(p),0),expected=products.reduce((n,p)=>n+stockOf(p)*margin(p),0);
  const ranked=[...products].map(p=>({p,qty:sold.get(p.id)||0,profit:profitByProduct.get(p.id)||0})).sort((a,b)=>b.qty-a.qty);
  const fast=ranked.find(x=>x.qty>0),leader=[...ranked].sort((a,b)=>b.profit-a.profit).find(x=>x.profit>0);
@@ -129,14 +133,18 @@ function renderIntelligence(){
  const restock=ranked.filter(x=>x.qty>0).map(x=>{const daily=x.qty/30,target=Math.ceil(daily*7),short=Math.max(0,target-stockOf(x.p));return{...x,target,short}}).filter(x=>x.short>0).sort((a,b)=>b.short-a.short).slice(0,8);
  $('intelRestock').innerHTML=restock.length?restock.map(x=>'<li><span><b>'+esc(nameOf(x.p))+'</b><br><span class="intel-muted">7-day target: '+x.target+' · Current: '+stockOf(x.p)+'</span></span><span class="intel-tag">Buy about '+x.short+'</span></li>').join(''):'<li class="intel-muted">No immediate sales-based restocking recommendation.</li>';
  $('intelPriceAlerts').innerHTML=losses.length?losses.slice(0,8).map(p=>'<li><span><b>'+esc(nameOf(p))+'</b><br><span class="intel-muted">Cost '+money(costOf(p))+' · Selling '+money(priceOf(p))+'</span></span><span class="intel-tag">Loss '+money(costOf(p)-priceOf(p))+'/unit</span></li>').join(''):'<li class="intel-muted">All listed selling prices are at or above average cost.</li>';
- $('intelMovements').innerHTML=stockMovements.length?stockMovements.slice().sort((a,b)=>String(b.movementDate||'').localeCompare(String(a.movementDate||''))).slice(0,6).map(m=>'<li><span><b>'+esc(m.productName||'Product')+'</b><br><span class="intel-muted">'+esc(m.type||'STOCK')+' · '+esc(m.movementDate||'')+'</span></span><span>'+Number(m.quantity||0).toLocaleString()+' units</span></li>').join(''):'<li class="intel-muted">No stock movement records found yet.</li>';
+ $('intelMovements').innerHTML=stockMovements.length?stockMovements.slice().sort((a,b)=>String(b.movementDate||'').localeCompare(String(a.movementDate||''))).slice(0,6).map(m=>'<li><span><b>'+esc(m.productName||'Product')+'</b><br><span class="intel-muted">'+esc(m.type||'STOCK')+' · '+esc(m.actor||m.createdBy||'User')+' · '+esc(m.movementDate||'')+'</span></span><span>'+esc(m.detail||((m.quantity!==undefined)?Number(m.quantity||0).toLocaleString()+' units':''))+'</span></li>').join(''):'<li class="intel-muted">No stock movement records found yet.</li>';
  $('intelStatus').textContent='Live insights updated';
 }
 function startIntelligenceListeners(){
  const salesRef=companyId?query(collection(db,'sales'),where('companyId','==',companyId)):collection(db,'sales');
  const movesRef=companyId?query(collection(db,'stockMovements'),where('companyId','==',companyId)):collection(db,'stockMovements');
- unsubscribeSales=onSnapshot(salesRef,snap=>{salesRecords=snap.docs.map(d=>({id:d.id,...d.data()}));renderIntelligence()},err=>{$('intelStatus').textContent='Sales insights unavailable';console.warn('Inventory intelligence sales read:',err)});
- unsubscribeMovements=onSnapshot(movesRef,snap=>{stockMovements=snap.docs.map(d=>({id:d.id,...d.data()}));renderIntelligence()},err=>{$('intelStatus').textContent='Activity history unavailable';console.warn('Inventory intelligence movement read:',err)});
+ unsubscribeSales=onSnapshot(salesRef,snap=>{salesRecords=snap.docs.map(d=>({id:d.id,...d.data()}));renderIntelligence()},err=>{$('intelStatus').textContent='Sales insights unavailable (check Firestore access)';console.warn('Inventory intelligence sales read:',err)});
+ unsubscribeMovements=onSnapshot(movesRef,snap=>{stockMovements=snap.docs.map(d=>({id:d.id,...d.data()}));renderIntelligence()},err=>{$('intelStatus').textContent='Activity history unavailable (check Firestore access)';console.warn('Inventory intelligence movement read:',err)});
+}
+function logInventoryActivity(data){
+ const actor=localStorage.getItem('goldbizna_username')||localStorage.getItem('username')||'User';
+ return addDoc(collection(db,'stockMovements'),{...(companyId?{companyId}:{}),...data,actor,createdBy:actor,createdAt:serverTimestamp(),movementDate:new Date().toISOString().slice(0,10)});
 }
 
 function stopInventoryListener(){
@@ -183,7 +191,7 @@ async function addProduct(){
 
   try{
     setCloudStatus('Saving product...',true);
-    await addDoc(inventoryRef,{
+    const created=await addDoc(inventoryRef,{
       ...(companyId?{companyId}:{}),
       name,
       stock,
@@ -194,6 +202,7 @@ async function addProduct(){
       createdAt:serverTimestamp(),
       updatedAt:serverTimestamp()
     });
+    try{await logInventoryActivity({type:'OPENING_STOCK',productId:created.id,productName:name,quantity:stock,unitCost:cost,totalCost:stock*cost,detail:'Opening stock: '+stock+' units at '+money(cost)+' each'});}catch(auditError){console.warn('Opening stock saved; activity log could not be written:',auditError);}
     resetForm();
     setCloudStatus('☁ Cloud inventory connected',true);
     alert('Product saved to Firebase successfully.');
@@ -218,6 +227,13 @@ async function editProduct(id){
 
   try{
     await updateDoc(doc(db,'inventory',id),{costPrice:c,price:sp,stock,low:lo,updatedAt:serverTimestamp()});
+    const delta=stock-stockOf(p);
+    const changes=[];
+    if(c!==costOf(p))changes.push('Average cost '+money(costOf(p))+' → '+money(c));
+    if(sp!==priceOf(p))changes.push('Selling price '+money(priceOf(p))+' → '+money(sp));
+    if(delta!==0)changes.push('Stock '+stockOf(p)+' → '+stock+' ('+(delta>0?'+':'')+delta+')');
+    if(lo!==lowOf(p))changes.push('Low-stock limit '+lowOf(p)+' → '+lo);
+    try{await logInventoryActivity({type:delta!==0?'MANUAL_STOCK_ADJUSTMENT':'PRODUCT_EDIT',productId:id,productName:nameOf(p),quantity:delta,quantityBefore:stockOf(p),quantityAfter:stock,detail:changes.join('; ')||'Product details updated'});}catch(auditError){console.warn('Product updated; activity log could not be written:',auditError);}
   }catch(e){
     console.error('EDIT PRODUCT ERROR:',e);
     alert('Could not update product in Firebase.\n\n'+(e.message||e.code||'Unknown Firebase error'));
@@ -228,7 +244,9 @@ async function delProduct(id){
   if(!confirm('Delete this product from inventory?'))return;
 
   try{
+    const deletedProduct={...p};
     await deleteDoc(doc(db,'inventory',id));
+    try{await logInventoryActivity({type:'PRODUCT_DELETED',productId:id,productName:nameOf(deletedProduct),quantity:-stockOf(deletedProduct),detail:'Product removed from active inventory; last stock '+stockOf(deletedProduct)+' units'});}catch(auditError){console.warn('Product deleted; activity log could not be written:',auditError);}
   }catch(e){
     console.error('DELETE PRODUCT ERROR:',e);
     alert('Could not delete product in Firebase.\n\n'+(e.message||e.code||'Unknown Firebase error'));

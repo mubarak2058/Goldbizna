@@ -8,6 +8,7 @@
     ['index.html','⌂','Home'],
     ['pos.html','▣','POS'],
     ['inventory.html','▤','Inventory'],
+    ['purchases.html','🧾','Purchases'],
     ['customers.html','♧','Customers'],
     ['sales.html','▱','Sales'],
     ['transaction-verification.html','✓','Verify Payments'],

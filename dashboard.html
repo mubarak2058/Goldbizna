@@ -134,11 +134,8 @@ function todaySales(){return sales().filter(s=>localKey(s.date)===todayKey())}
 function stockValue(){return inventory().reduce((n,p)=>{const c=costPrice(p);return n+pstock(p)*(Number.isFinite(c)?Math.max(0,c):0)},0)}
 function costPrice(p){return Number(p?.costPrice??p?.cost??p?.buyingPrice??p?.purchasePrice??NaN)}
 function saleProfit(s){
- return (s.items||[]).reduce((n,i)=>{
-  const p=productByName.get(String(i.name||''));
-  const cost=costPrice(p);
-  return n+(Number.isFinite(cost)?(Number(i.price||0)-cost)*Number(i.qty||0):0);
- },0);
+ if(s&&s.grossProfit!==undefined&&s.grossProfit!==null&&Number.isFinite(Number(s.grossProfit)))return Number(s.grossProfit);
+ return (s.items||[]).reduce((n,i)=>{const p=productByName.get(String(i.name||''));const cost=costPrice(p);return n+(Number.isFinite(cost)?(Number(i.price||0)-cost)*Number(i.qty||0):0)},0);
 }
 function lowProducts(){return inventory().filter(p=>pstock(p)<=Number(p.low??5))}
 function renderCards(){

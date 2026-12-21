@@ -8,6 +8,7 @@
     ['index.html','⌂','Home'],
     ['pos.html','▣','POS'],
     ['inventory.html','▤','Inventory'],
+    ['stock-adjustments.html','↕','Stock Adjustments'],
     ['purchases.html','🧾','Purchases'],
     ['customers.html','♧','Customers'],
     ['sales.html','▱','Sales'],

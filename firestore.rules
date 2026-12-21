@@ -91,6 +91,11 @@ service cloud.firestore {
     match /sales/{saleId} {
       allow read, create, update, delete: if signedIn();
     }
+
+    match /expenses/{expenseId} {
+      allow read, create: if signedIn();
+      allow update, delete: if false; // Expense records are append-only for auditability.
+    }
     match /customers/{customerId} {
       allow read, create, update, delete: if signedIn();
     }

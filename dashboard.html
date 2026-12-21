@@ -131,7 +131,7 @@ function localKey(d){const x=new Date(d);return isNaN(x)?'':x.getFullYear()+'-'+
 function todayKey(){return localKey(new Date())}
 function allSales(){return sales().slice().sort((a,b)=>new Date(b.date)-new Date(a.date))}
 function todaySales(){return sales().filter(s=>localKey(s.date)===todayKey())}
-function stockValue(){return inventory().reduce((n,p)=>n+pstock(p)*Math.max(0,costPrice(p)||0),0)}
+function stockValue(){return inventory().reduce((n,p)=>{const c=costPrice(p);return n+pstock(p)*(Number.isFinite(c)?Math.max(0,c):0)},0)}
 function costPrice(p){return Number(p?.costPrice??p?.cost??p?.buyingPrice??p?.purchasePrice??NaN)}
 function saleProfit(s){
  return (s.items||[]).reduce((n,i)=>{

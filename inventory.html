@@ -7,17 +7,17 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
 body{background:#f5f7f6;color:#222;overflow-x:hidden}
-.topbar{position:fixed;top:0;left:0;right:0;height:64px;background:#087a0b;color:#fff;display:flex;align-items:center;padding:0 22px;z-index:20;box-shadow:0 2px 8px #0002}
-.brand{font-size:21px;font-weight:900;white-space:nowrap}.brand span{color:#ffd43b}.store{margin-left:45px;font-size:13px}
-.top-actions{margin-left:auto;display:flex;align-items:center;gap:18px;font-size:13px}.admin{display:flex;align-items:center;gap:8px}.avatar{width:36px;height:36px;border-radius:50%;background:#fff;color:#087a0b;display:flex;align-items:center;justify-content:center;font-weight:bold}
-.sidebar{position:fixed;left:0;top:64px;bottom:0;width:225px;background:#fff;border-right:1px solid #e3e7e5;padding:18px 12px;overflow-y:auto}.nav a{display:flex;align-items:center;gap:12px;text-decoration:none;color:#333;padding:11px 12px;border-radius:8px;margin:3px 0;font-size:14px}.nav a:hover,.nav a.active{background:#eaf6ed;color:#087a0b;font-weight:700}.nav-icon{width:20px;text-align:center;font-size:17px}.logout{color:#d92323!important;margin-top:15px!important}
+.topbar{position:fixed;top:0;left:0;right:0;height:64px;background:#c90024;color:#fff;display:flex;align-items:center;padding:0 22px;z-index:20;box-shadow:0 2px 8px #0002}
+.brand{font-size:21px;font-weight:900;white-space:nowrap}.brand span{color:#fff}.store{margin-left:45px;font-size:13px}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:18px;font-size:13px}.admin{display:flex;align-items:center;gap:8px}.avatar{width:36px;height:36px;border-radius:50%;background:#fff;color:#c90024;display:flex;align-items:center;justify-content:center;font-weight:bold}
+.sidebar{position:fixed;left:0;top:64px;bottom:0;width:225px;background:#fff;border-right:1px solid #e3e7e5;padding:18px 12px;overflow-y:auto}.nav a{display:flex;align-items:center;gap:12px;text-decoration:none;color:#333;padding:11px 12px;border-radius:8px;margin:3px 0;font-size:14px}.nav a:hover,.nav a.active{background:#fff0f2;color:#c90024;font-weight:700}.nav-icon{width:20px;text-align:center;font-size:17px}.logout{color:#d92323!important;margin-top:15px!important}
 .main{margin-left:225px;padding-top:64px;min-height:100vh}.content{padding:25px}
 .page-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:18px}.page-head h1{font-size:27px}.page-head p{color:#777;margin-top:5px;font-size:13px}
-.btn{border:0;background:#087a0b;color:#fff;border-radius:7px;padding:10px 14px;cursor:pointer;font-weight:700}.btn.secondary{background:#fff;color:#333;border:1px solid #d5ddd5}.btn.danger{background:#e52d32}.actions{display:flex;gap:8px;flex-wrap:wrap}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}.stat{background:#fff;border:1px solid #e3e7e5;border-radius:10px;padding:16px}.stat small{color:#777}.stat b{display:block;font-size:22px;color:#087a0b;margin-top:7px}
+.btn{border:0;background:#c90024;color:#fff;border-radius:7px;padding:10px 14px;cursor:pointer;font-weight:700}.btn.secondary{background:#fff;color:#333;border:1px solid #d5ddd5}.btn.danger{background:#e52d32}.actions{display:flex;gap:8px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}.stat{background:#fff;border:1px solid #e3e7e5;border-radius:10px;padding:16px}.stat small{color:#777}.stat b{display:block;font-size:22px;color:#087a0b;margin-top:7px}
 .panel{background:#fff;border:1px solid #e3e7e5;border-radius:10px;margin-top:16px;box-shadow:0 2px 6px #0000000b}.panel-head{padding:16px 18px;border-bottom:1px solid #e7e9e8;display:flex;justify-content:space-between;align-items:center;gap:10px}.panel-head h2{font-size:17px}
 .form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;padding:18px}.field label{display:block;font-size:12px;color:#666;margin-bottom:6px;font-weight:700}.field input{width:100%;padding:11px;border:1px solid #d7ded8;border-radius:7px;outline:0}.field input:focus{border-color:#087a0b;box-shadow:0 0 0 3px #087a0b14}.hint{font-size:10px;color:#7c847c;margin-top:5px}.actions2{padding:0 18px 18px;display:flex;gap:8px}
-.searchbar{padding:14px 18px;display:flex;gap:9px}.searchbar input{flex:1;padding:11px;border:1px solid #d7ded8;border-radius:7px}
+.searchbar{padding:14px 18px;display:flex;gap:9px;flex-wrap:wrap}.searchbar input{flex:1;min-width:160px;padding:11px;border:1px solid #d7ded8;border-radius:7px}.searchbar select{padding:10px;border:1px solid #d7ded8;border-radius:7px;background:#fff;color:#333}.filter-note{font-size:11px;color:#777;padding:0 18px 12px}.stat.alert b{color:#c90024}
 .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 14px;border-bottom:1px solid #edf0ed;font-size:12px}th{background:#fafafa;color:#737b73;font-weight:700}.badge{display:inline-block;padding:4px 7px;border-radius:20px;font-size:10px;font-weight:800}.good{background:#eaf6ed;color:#087a0b}.warn{background:#fff3d9;color:#9b6800}.bad{background:#ffe8e8;color:#b52323}.empty{text-align:center;color:#7d857d;padding:30px}
 #cloudStatus{font-size:11px;font-weight:700}.online{color:#087a0b}.offline{color:#b52323}
 .auth-note{display:none;margin-top:16px;padding:14px;border-radius:8px;background:#fff3d9;color:#765400;font-size:13px}
@@ -53,13 +53,13 @@ body{background:#f5f7f6;color:#222;overflow-x:hidden}
 
 <div id="authNote" class="auth-note"></div>
 
-<div class="stats"><div class="stat"><small>Products</small><b id="productCount">0</b></div><div class="stat"><small>Units in Stock</small><b id="units">0</b></div><div class="stat"><small>Stock Cost Value</small><b id="costValue">KSh 0.00</b></div><div class="stat"><small>Potential Sales Value</small><b id="salesValue">KSh 0.00</b></div><div class="stat"><small>Potential Gross Profit</small><b id="potentialProfit">KSh 0.00</b></div><div class="stat"><small>Average Gross Margin</small><b id="averageMargin">0.00%</b></div></div>
+<div class="stats"><div class="stat"><small>Products</small><b id="productCount">0</b></div><div class="stat"><small>Units in Stock</small><b id="units">0</b></div><div class="stat"><small>Stock Cost Value</small><b id="costValue">KSh 0.00</b></div><div class="stat"><small>Potential Sales Value</small><b id="salesValue">KSh 0.00</b></div><div class="stat"><small>Potential Gross Profit</small><b id="potentialProfit">KSh 0.00</b></div><div class="stat"><small>Average Gross Margin</small><b id="averageMargin">0.00%</b></div><div class="stat alert"><small>Low / Out of Stock</small><b id="restockCount">0</b></div><div class="stat alert"><small>Loss-making Products</small><b id="lossCount">0</b></div></div>
 
 <div class="panel" id="addPanel"><div class="panel-head"><h2>Add Product</h2><span id="cloudStatus" class="online">Connecting to Firebase...</span></div>
 <div class="form-grid"><div class="field"><label>Product Name *</label><input id="name" placeholder="e.g. Sugar 1kg"></div><div class="field"><label>Stock *</label><input id="stock" type="number" min="0" step="0.01" placeholder="e.g. 20"></div><div class="field"><label>Buying / Cost Price *</label><input id="cost" type="number" min="0" step="0.01" placeholder="e.g. 90"></div><div class="field"><label>Selling Price *</label><input id="price" type="number" min="0" step="0.01" placeholder="e.g. 120"></div><div class="field"><label>Low Stock Level</label><input id="low" type="number" min="0" step="0.01" value="5"></div><div class="field"><label>SKU / Barcode (optional)</label><input id="sku" placeholder="Optional code"></div></div>
 <div class="actions2"><button class="btn" onclick="addProduct()">Save Product</button><button class="btn secondary" onclick="resetForm()">Clear</button></div></div>
 
-<div class="panel"><div class="panel-head"><h2>Products</h2><span id="countLabel" style="font-size:11px;color:#777"></span></div><div class="searchbar"><input id="filter" placeholder="Search product or SKU..." oninput="render()"></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Stock</th><th>Buying Cost</th><th>Selling Price</th><th>Profit / Unit</th><th>Margin %</th><th>Stock Cost</th><th>Potential Profit</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div class="panel"><div class="panel-head"><h2>Products</h2><span id="countLabel" style="font-size:11px;color:#777"></span></div><div class="searchbar"><input id="filter" placeholder="Search product or SKU..." oninput="render()"><select id="statusFilter" onchange="render()"><option value="all">All products</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="loss">Selling at a loss</option></select><button class="btn secondary" onclick="exportInventory()">Export stock &amp; profit CSV</button></div><div class="filter-note">Stock cost is valued at buying price. Potential profit is estimated before expenses, tax and discounts.</div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Stock</th><th>Buying Cost</th><th>Selling Price</th><th>Profit / Unit</th><th>Margin %</th><th>Stock Cost</th><th>Potential Profit</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div></div>
 </section></main>
 
 <script type="module">
@@ -88,7 +88,7 @@ function status(p){const s=stockOf(p),l=lowOf(p);if(s<=0)return '<span class="ba
 
 function render(){
   const q=$('filter').value.trim().toLowerCase();
-  const list=products.filter(p=>!q||nameOf(p).toLowerCase().includes(q)||codeOf(p).toLowerCase().includes(q));
+  const mode=$('statusFilter')?.value||'all';\n  const list=products.filter(p=>{\n    const matchesText=!q||nameOf(p).toLowerCase().includes(q)||codeOf(p).toLowerCase().includes(q);\n    const st=stockOf(p),low=lowOf(p),loss=priceOf(p)<costOf(p);\n    const matchesMode=mode==='all'||(mode==='low'&&st>0&&st<=low)||(mode==='out'&&st<=0)||(mode==='loss'&&loss);\n    return matchesText&&matchesMode;\n  });
   $('rows').innerHTML=list.length?list.map(p=>{
     const c=costOf(p),sp=priceOf(p),m=margin(p),st=stockOf(p),pct=sp>0?(m/sp)*100:0;
     return `<tr><td><b>${esc(nameOf(p))}</b>${codeOf(p)?`<div style="font-size:9px;color:#888">${esc(codeOf(p))}</div>`:''}</td><td>${st}</td><td>${money(c)}</td><td>${money(sp)}</td><td><span class="badge ${m>=0?'good':'bad'}">${money(m)} / unit</span></td><td><span class="badge ${pct>=0?'good':'bad'}">${pct.toFixed(2)}%</span></td><td>${money(st*c)}</td><td>${money(st*m)}</td><td>${status(p)}</td><td><button class="btn secondary" onclick="editProduct('${p.id}')">Edit</button> <button class="btn danger" onclick="delProduct('${p.id}')">Delete</button></td></tr>`
@@ -102,7 +102,7 @@ function render(){
   const totalCost=products.reduce((n,p)=>n+stockOf(p)*costOf(p),0);
   const totalSales=products.reduce((n,p)=>n+stockOf(p)*priceOf(p),0);
   $('potentialProfit').textContent=money(totalSales-totalCost);
-  $('averageMargin').textContent=(totalSales>0?((totalSales-totalCost)/totalSales*100):0).toFixed(2)+'%';
+  $('averageMargin').textContent=(totalSales>0?((totalSales-totalCost)/totalSales*100):0).toFixed(2)+'%';\n  $('restockCount').textContent=products.filter(p=>stockOf(p)<=lowOf(p)).length;\n  $('lossCount').textContent=products.filter(p=>priceOf(p)<costOf(p)).length;
   $('userName').textContent=localStorage.getItem('goldbizna_username')||'User';
 }
 
@@ -201,7 +201,7 @@ async function delProduct(id){
   }
 }
 
-function resetForm(){
+function exportInventory(){\n  const headers=['Product','SKU / Barcode','Stock','Buying Price','Selling Price','Profit Per Unit','Gross Margin %','Stock Cost Value','Potential Sales Value','Potential Gross Profit','Stock Status'];\n  const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';\n  const rows=products.map(p=>{\n    const cost=costOf(p),price=priceOf(p),stock=stockOf(p),profit=price-cost;\n    const state=stock<=0?'OUT OF STOCK':stock<=lowOf(p)?'LOW STOCK':'IN STOCK';\n    return [nameOf(p),codeOf(p),stock,cost,price,profit,price>0?(profit/price*100).toFixed(2):'0.00',stock*cost,stock*price,stock*profit,state];\n  });\n  const csv='\\uFEFF'+[headers,...rows].map(row=>row.map(cell).join(',')).join('\\r\\n');\n  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});\n  const url=URL.createObjectURL(blob);\n  const link=document.createElement('a');\n  link.href=url;link.download='MABROUK-TRADERS-inventory-'+new Date().toISOString().slice(0,10)+'.csv';\n  document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);\n}\n\nfunction resetForm(){
   $('name').value='';$('stock').value='';$('cost').value='';$('price').value='';$('low').value=5;$('sku').value='';
 }
 
@@ -215,7 +215,7 @@ $('userRole').textContent='Inventory access';
 $('authNote').style.display='none';
 startInventoryListener();
 
-window.addProduct=addProduct;
+window.exportInventory=exportInventory;\nwindow.addProduct=addProduct;
 window.editProduct=editProduct;
 window.delProduct=delProduct;
 window.resetForm=resetForm;

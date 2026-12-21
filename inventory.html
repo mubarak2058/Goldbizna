@@ -58,9 +58,9 @@ body{background:#f5f7f6;color:#222;overflow-x:hidden}
 
 <div class="panel" id="addPanel"><div class="panel-head"><h2>Add Product</h2><span id="cloudStatus" class="online">Connecting to Firebase...</span></div>
 <div class="form-grid"><div class="field"><label>Product Name *</label><input id="name" placeholder="e.g. Sugar 1kg"></div><div class="field"><label>Stock *</label><input id="stock" type="number" min="0" step="0.01" placeholder="e.g. 20"></div><div class="field"><label>Buying / Cost Price *</label><input id="cost" type="number" min="0" step="0.01" placeholder="e.g. 90"></div><div class="field"><label>Selling Price *</label><input id="price" type="number" min="0" step="0.01" placeholder="e.g. 120"></div><div class="field"><label>Low Stock Level</label><input id="low" type="number" min="0" step="0.01" value="5"></div><div class="field"><label>SKU / Barcode (optional)</label><input id="sku" placeholder="Optional code"></div></div>
-<div class="actions2"><button class="btn" onclick="addProduct()">Save Product</button><button class="btn secondary" onclick="resetForm()">Clear</button></div></div>
+<div style="padding:0 18px 14px;color:#6b736b;font-size:11px">Opening stock uses the entered buying cost as its starting average. New purchases automatically recalculate the weighted-average buying cost and keep their purchase history.</div><div class="actions2"><button class="btn" onclick="addProduct()">Save Product</button><button class="btn secondary" onclick="resetForm()">Clear</button></div></div>
 
-<div class="panel"><div class="panel-head"><h2>Products</h2><span id="countLabel" style="font-size:11px;color:#777"></span></div><div class="searchbar"><input id="filter" placeholder="Search product or SKU..." oninput="render()"><select id="statusFilter" onchange="render()"><option value="all">All products</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="loss">Selling at a loss</option></select><button class="btn secondary" onclick="exportInventory()">Export stock &amp; profit CSV</button></div><div class="filter-note">Stock cost is valued at buying price. Potential profit is estimated before expenses, tax and discounts.</div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Stock</th><th>Buying Cost</th><th>Selling Price</th><th>Profit / Unit</th><th>Margin %</th><th>Stock Cost</th><th>Potential Profit</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div class="panel"><div class="panel-head"><h2>Products</h2><span id="countLabel" style="font-size:11px;color:#777"></span></div><div class="searchbar"><input id="filter" placeholder="Search product or SKU..." oninput="render()"><select id="statusFilter" onchange="render()"><option value="all">All products</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="loss">Selling at a loss</option></select><button class="btn secondary" onclick="exportInventory()">Export stock &amp; profit CSV</button></div><div class="filter-note">Stock cost is valued at buying price. Potential profit is estimated before expenses, tax and discounts.</div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Stock</th><th>Average Buying Cost</th><th>Latest Purchase Cost</th><th>Selling Price</th><th>Profit / Unit</th><th>Margin %</th><th>Stock Cost</th><th>Potential Profit</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div></div>
 </section></main>
 
 <script type="module">
@@ -98,8 +98,8 @@ function render(){
   });
   $('rows').innerHTML=list.length?list.map(p=>{
     const c=costOf(p),sp=priceOf(p),m=margin(p),st=stockOf(p),pct=sp>0?(m/sp)*100:0;
-    return `<tr><td><b>${esc(nameOf(p))}</b>${codeOf(p)?`<div style="font-size:9px;color:#888">${esc(codeOf(p))}</div>`:''}</td><td>${st}</td><td>${money(c)}</td><td>${money(sp)}</td><td><span class="badge ${m>=0?'good':'bad'}">${money(m)} / unit</span></td><td><span class="badge ${pct>=0?'good':'bad'}">${pct.toFixed(2)}%</span></td><td>${money(st*c)}</td><td>${money(st*m)}</td><td>${status(p)}</td><td><button class="btn secondary" onclick="editProduct('${p.id}')">Edit</button> <button class="btn danger" onclick="delProduct('${p.id}')">Delete</button></td></tr>`
-  }).join(''):'<tr><td colspan="10" class="empty">No products found.</td></tr>';
+    return `<tr><td><b>${esc(nameOf(p))}</b>${codeOf(p)?`<div style="font-size:9px;color:#888">${esc(codeOf(p))}</div>`:''}</td><td>${st}</td><td><b>${money(c)}</b><div style="font-size:9px;color:#888">Weighted average</div></td><td>${p.lastPurchaseCost!==undefined&&p.lastPurchaseCost!==null?money(p.lastPurchaseCost):"—"}</td><td>${money(sp)}</td><td><span class="badge ${m>=0?'good':'bad'}">${money(m)} / unit</span></td><td><span class="badge ${pct>=0?'good':'bad'}">${pct.toFixed(2)}%</span></td><td>${money(st*c)}</td><td>${money(st*m)}</td><td>${status(p)}</td><td><button class="btn secondary" onclick="editProduct('${p.id}')">Edit</button> <button class="btn danger" onclick="delProduct('${p.id}')">Delete</button></td></tr>`
+  }).join(''):'<tr><td colspan="11" class="empty">No products found.</td></tr>';
 
   $('countLabel').textContent=products.length+' product'+(products.length===1?'':'s');
   $('productCount').textContent=products.length;
@@ -182,7 +182,7 @@ async function addProduct(){
 async function editProduct(id){
   const p=products.find(x=>x.id===id);if(!p)return;
 
-  const nc=prompt('Buying / cost price:',costOf(p));if(nc===null)return;
+  const nc=prompt('Average buying cost (weighted average; manual correction only):',costOf(p));if(nc===null)return;
   const ns=prompt('Selling price:',priceOf(p));if(ns===null)return;
   const st=prompt('Stock quantity:',stockOf(p));if(st===null)return;
   const low=prompt('Low stock level:',lowOf(p));if(low===null)return;
@@ -211,12 +211,12 @@ async function delProduct(id){
 }
 
 function exportInventory(){
-  const headers=['Product','SKU / Barcode','Stock','Buying Price','Selling Price','Profit Per Unit','Gross Margin %','Stock Cost Value','Potential Sales Value','Potential Gross Profit','Stock Status'];
+  const headers=['Product','SKU / Barcode','Stock','Average Buying Cost','Latest Purchase Cost','Selling Price','Profit Per Unit','Gross Margin %','Stock Cost Value','Potential Sales Value','Potential Gross Profit','Stock Status'];
   const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const rows=products.map(p=>{
     const cost=costOf(p),price=priceOf(p),stock=stockOf(p),profit=price-cost;
     const state=stock<=0?'OUT OF STOCK':stock<=lowOf(p)?'LOW STOCK':'IN STOCK';
-    return [nameOf(p),codeOf(p),stock,cost,price,profit,price>0?(profit/price*100).toFixed(2):'0.00',stock*cost,stock*price,stock*profit,state];
+    return [nameOf(p),codeOf(p),stock,cost,p.lastPurchaseCost??'',price,profit,price>0?(profit/price*100).toFixed(2):'0.00',stock*cost,stock*price,stock*profit,state];
   });
   const csv='\uFEFF'+[headers,...rows].map(row=>row.map(cell).join(',')).join('\r\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});

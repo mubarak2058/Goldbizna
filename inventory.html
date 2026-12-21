@@ -68,7 +68,7 @@ body{background:#f5f7f6;color:#222;overflow-x:hidden}
 
 <script type="module">
 import { db } from "./firebase.js";
-import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, serverTimestamp, query, where, runTransaction } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
 
 const inventoryRef=collection(db,"inventory");
 const companyId=new URLSearchParams(location.search).get("companyId")||"";
@@ -225,21 +225,37 @@ async function editProduct(id){
   if([c,sp,stock,lo].some(x=>!Number.isFinite(x)||x<0))return alert('Invalid value. Product was not changed.');
   if(sp<c&&!confirm('Warning: selling price is below buying price. This product will make a loss of '+money(c-sp)+' per unit. Save anyway?'))return;
 
+  // Treat the entered stock as an adjustment against the quantity the user saw.
+  // Apply that delta to the latest Firebase quantity so concurrent sales/purchases
+  // made by another till are not silently overwritten.
+  const displayedStock=stockOf(p),delta=stock-displayedStock;
+  const productRef=doc(db,'inventory',id);
+  const movementRef=doc(collection(db,'stockMovements'));
+  const actor=localStorage.getItem('goldbizna_username')||localStorage.getItem('username')||'User';
+  const changes=[];
+  if(c!==costOf(p))changes.push('Average cost '+money(costOf(p))+' → '+money(c));
+  if(sp!==priceOf(p))changes.push('Selling price '+money(priceOf(p))+' → '+money(sp));
+  if(delta!==0)changes.push('Stock adjustment '+(delta>0?'+':'')+delta+' units');
+  if(lo!==lowOf(p))changes.push('Low-stock limit '+lowOf(p)+' → '+lo);
+
   try{
-    await updateDoc(doc(db,'inventory',id),{costPrice:c,price:sp,stock,low:lo,updatedAt:serverTimestamp()});
-    const delta=stock-stockOf(p);
-    const changes=[];
-    if(c!==costOf(p))changes.push('Average cost '+money(costOf(p))+' → '+money(c));
-    if(sp!==priceOf(p))changes.push('Selling price '+money(priceOf(p))+' → '+money(sp));
-    if(delta!==0)changes.push('Stock '+stockOf(p)+' → '+stock+' ('+(delta>0?'+':'')+delta+')');
-    if(lo!==lowOf(p))changes.push('Low-stock limit '+lowOf(p)+' → '+lo);
-    try{await logInventoryActivity({type:delta!==0?'MANUAL_STOCK_ADJUSTMENT':'PRODUCT_EDIT',productId:id,productName:nameOf(p),quantity:delta,quantityBefore:stockOf(p),quantityAfter:stock,detail:changes.join('; ')||'Product details updated'});}catch(auditError){console.warn('Product updated; activity log could not be written:',auditError);}
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(productRef);
+      if(!snap.exists())throw new Error('Product no longer exists. Refresh and try again.');
+      const latest=snap.data();
+      if(companyId&&latest.companyId!==companyId)throw new Error('This product belongs to another company. No changes were made.');
+      const latestStock=stockOf(latest),nextStock=latestStock+delta;
+      if(!Number.isFinite(nextStock)||nextStock<0)throw new Error('This adjustment would make stock negative. Refresh inventory and try again.');
+      tx.update(productRef,{costPrice:c,price:sp,stock:nextStock,low:lo,updatedAt:serverTimestamp()});
+      if(delta!==0){
+        tx.set(movementRef,{...(companyId?{companyId}:latest.companyId?{companyId:latest.companyId}:{}),type:'MANUAL_STOCK_ADJUSTMENT',productId:id,productName:nameOf(latest),quantity:delta,quantityBefore:latestStock,quantityAfter:nextStock,detail:changes.join('; '),actor,createdBy:actor,createdAt:serverTimestamp(),movementDate:new Date().toISOString().slice(0,10)});
+      }
+    });
   }catch(e){
     console.error('EDIT PRODUCT ERROR:',e);
     alert('Could not update product in Firebase.\n\n'+(e.message||e.code||'Unknown Firebase error'));
   }
 }
-
 async function delProduct(id){
   const p=products.find(x=>x.id===id);if(!p)return;
   if(!confirm('Delete '+nameOf(p)+' from active inventory? Existing sales history will remain.'))return;

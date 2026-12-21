@@ -119,7 +119,8 @@ function render(){
  const method=$('method').value;
  const date=$('date').value;
 
- const filtered=sales.slice().reverse().filter(s=>{
+ const paidSales=sales.filter(s=>s.status!=='CREDIT'&&s.paymentMethod!=='Credit');
+ const filtered=paidSales.slice().reverse().filter(s=>{
   const text=(s.id+' '+(s.customerName||'')+' '+(s.mobile||'')+' '+(s.mpesaCode||'')+' '+(s.orderRef||'')).toLowerCase();
   const customerName=String(s.customerName||'Walk-in Customer').toLowerCase();
   const saleAmount=Number(s.total||0);
@@ -143,15 +144,15 @@ function render(){
   </tr>`;
  }).join(''):'<tr><td colspan="8" class="empty">No sales found matching your search.</td></tr>';
 
- $('resultInfo').textContent=`Showing ${filtered.length} of ${sales.length} sales`;
+ $('resultInfo').textContent=`Showing ${filtered.length} of ${paidSales.length} paid sales · Credit sales are in Credit & Debts`;
 
- const total=sales.reduce((a,s)=>a+Number(s.total||0),0);
+ const total=paidSales.reduce((a,s)=>a+Number(s.total||0),0);
  const todayKey=new Date().toISOString().slice(0,10);
- const today=sales.filter(s=>saleDateKey(s.date)===todayKey);
+ const today=paidSales.filter(s=>saleDateKey(s.date)===todayKey);
  $('totalSales').textContent='KSh '+money(total);
  $('todaySales').textContent='KSh '+money(today.reduce((a,s)=>a+Number(s.total||0),0));
- $('transactions').textContent=sales.length;
- $('profit').textContent='KSh '+money(sales.reduce((a,s)=>a+Number(s.grossProfit||0),0));
+ $('transactions').textContent=paidSales.length;
+ $('profit').textContent='KSh '+money(paidSales.reduce((a,s)=>a+Number(s.grossProfit||0),0));
 }
 
 function show(id){

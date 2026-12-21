@@ -225,8 +225,11 @@ MABROUK TRADER'S — SAVINGS
 
 import{db}from"./firebase.js";
 import{
-collection,addDoc,getDocs,updateDoc,deleteDoc,doc
+collection,addDoc,getDocs,updateDoc,deleteDoc,doc,onSnapshot,query,where
 }from"https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+
+const companyId=new URLSearchParams(location.search).get("companyId")||"";
+const source=name=>{const ref=collection(db,name);return companyId?query(ref,where("companyId","==",companyId)):ref;};
 
 let data=[];
 let customers=[];
@@ -418,6 +421,7 @@ return;
 }
 
 let obj={
+...(companyId?{companyId}:{}),
 customerName:selected,
 amount:amount,
 date:$("date").value||today(),
@@ -571,7 +575,7 @@ if(!customerName)return show("Enter the customer's name.");
 if(customers.some(x=>String(x.name||"").trim().toLowerCase()===customerName.toLowerCase()&&String(x.phone||"").trim()===phone))return show("This customer already exists.");
 try{
 $("saveCustomerBtn").disabled=true;
-const ref=await addDoc(collection(db,"customers"),{name:customerName,phone,notes,smsConsent,whatsappConsent,createdAt:new Date().toISOString(),createdBy:localStorage.getItem("goldbizna_username")||"User"});
+const ref=await addDoc(collection(db,"customers"),{...(companyId?{companyId}:{}),name:customerName,phone,notes,smsConsent,whatsappConsent,createdAt:new Date().toISOString(),createdBy:localStorage.getItem("goldbizna_username")||"User"});
 customers.push({id:ref.id,name:customerName,phone,notes});
 $("newCustomerBox").classList.add("hidden");
 $("newCustomerName").value="";
@@ -594,8 +598,8 @@ try{
 $("cloud").textContent="Loading...";
 
 let results=await Promise.all([
-getDocs(collection(db,"savings")),
-getDocs(collection(db,"customers"))
+getDocs(source("savings")),
+getDocs(source("customers"))
 ]);
 let s=results[0],cs=results[1];
 data=s.docs.map(x=>({id:x.id,...x.data()}));
@@ -644,6 +648,9 @@ Firebase error: ${escapeHtml(e.message)}
 $("date").value=today();
 
 load();
+// Keep Savings and its customer list current when another signed-in device makes a change.
+onSnapshot(source("savings"),()=>load().catch(e=>console.error("Live savings refresh failed:",e)),e=>{console.error("Live savings listener failed:",e);$("cloud").textContent="Savings sync error";});
+onSnapshot(source("customers"),()=>load().catch(e=>console.error("Live customer refresh failed:",e)),e=>{console.error("Live customer listener failed:",e);$("cloud").textContent="Customer sync error";});
 
 </script>
 

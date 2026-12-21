@@ -99,65 +99,51 @@ th,td{text-align:left;padding:13px 15px;border-bottom:1px solid #edf0ed;font-siz
 
 <div class="toast" id="toast"></div>
 
-<script>
-const DK='goldbizna_debts',PK='goldbizna_debt_payments';
-let debts=[],selected=null;
-const $=id=>document.getElementById(id);
-const money=n=>Number(n||0).toFixed(2);
+<script type="module">
+import { db } from './firebase.js';
+import { collection, onSnapshot, query, where, doc, getDoc, setDoc, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+const DK='goldbizna_debts',PK='goldbizna_debt_payments',companyId=new URLSearchParams(location.search).get('companyId')||'';
+let debts=[],selected=null,cloudReady=false;
+const $=id=>document.getElementById(id),money=n=>Number(n||0).toFixed(2);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
-function load(){try{debts=JSON.parse(localStorage.getItem(DK)||'[]')}catch(e){debts=[]}if(!Array.isArray(debts))debts=[]}
-function save(){localStorage.setItem(DK,JSON.stringify(debts))}
-function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.tt);window.tt=setTimeout(()=>$('toast').style.display='none',1800)}
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.tt);window.tt=setTimeout(()=>$('toast').style.display='none',2200)}
 function isOverdue(d){return Number(d.balance||0)>0&&d.dueDate&&new Date(d.dueDate+'T23:59:59')<new Date()}
 function status(d){if(Number(d.balance||0)<=.009)return 'PAID';if(isOverdue(d))return 'OVERDUE';return 'OPEN'}
 function render(){
- load();
- const q=$('search').value.trim().toLowerCase(), st=$('status').value;
- const filtered=debts.filter(d=>{
-   const s=status(d);
-   const text=(d.customerName+' '+d.id+' '+(d.mobile||'')).toLowerCase();
-   return (!q||text.includes(q))&&(st==='ALL'||s===st)
- });
- $('rows').innerHTML=filtered.length?filtered.map(d=>{
-   const s=status(d);
-   return `<tr>
-   <td><b>${esc(d.customerName||'Customer')}</b><br><small>${esc(d.mobile||'')}</small></td>
-   <td>${esc(d.id)}</td><td>${new Date(d.date).toLocaleDateString()}</td>
-   <td>KSh ${money(d.amount)}</td><td>KSh ${money(d.paid)}</td><td><b>KSh ${money(d.balance)}</b></td>
-   <td>${esc(d.dueDate||'—')}</td><td><span class="badge ${s.toLowerCase()}">${s}</span></td>
-   <td>${s!=='PAID'?`<button class="action green" data-pay="${esc(d.id)}">Record Payment</button>`:'<span style="color:#087a0b;font-weight:800">Cleared</span>'}</td>
-   </tr>`
- }).join(''):'<tr><td colspan="9" class="empty">No credit accounts found.</td></tr>';
+ const q=$('search').value.trim().toLowerCase(),st=$('status').value;
+ const filtered=debts.filter(d=>{const state=status(d),txt=(d.customerName+' '+d.id+' '+(d.mobile||'')).toLowerCase();return(!q||txt.includes(q))&&(st==='ALL'||state===st)});
+ $('rows').innerHTML=filtered.length?filtered.map(d=>{const state=status(d);return `<tr><td><b>${esc(d.customerName||'Customer')}</b><br><small>${esc(d.mobile||'')}</small></td><td>${esc(d.id)}</td><td>${d.date?new Date(d.date).toLocaleDateString():'—'}</td><td>KSh ${money(d.amount)}</td><td>KSh ${money(d.paid)}</td><td><b>KSh ${money(d.balance)}</b></td><td>${esc(d.dueDate||'—')}</td><td><span class="badge ${state.toLowerCase()}">${state}</span></td><td>${state!=='PAID'?`<button class="action green" data-pay="${esc(d.id)}">Record Payment</button>`:'<span style="color:#087a0b;font-weight:800">Cleared</span>'}</td></tr>`}).join(''):'<tr><td colspan="9" class="empty">No credit accounts found.</td></tr>';
  const total=debts.reduce((a,d)=>a+Number(d.amount||0),0),paid=debts.reduce((a,d)=>a+Number(d.paid||0),0);
- $('totalCredit').textContent='KSh '+money(total);$('totalPaid').textContent='KSh '+money(paid);
- $('outstanding').textContent='KSh '+money(debts.reduce((a,d)=>a+Math.max(0,Number(d.balance||0)),0));
- $('openAccounts').textContent=debts.filter(d=>status(d)!=='PAID').length;
+ $('totalCredit').textContent='KSh '+money(total);$('totalPaid').textContent='KSh '+money(paid);$('outstanding').textContent='KSh '+money(debts.reduce((a,d)=>a+Math.max(0,Number(d.balance||0)),0));$('openAccounts').textContent=debts.filter(d=>status(d)!=='PAID').length;
 }
-function openPayment(id){
- selected=debts.find(d=>d.id===id);if(!selected)return;
- $('amount').value='';$('ref').value='';
- $('amount').max=selected.balance;
- $('debtInfo').textContent=`${selected.customerName} • ${selected.id} • Balance: KSh ${money(selected.balance)}`;
- $('payModal').style.display='flex';
-}
-function recordPayment(){
- if(!selected)return;
- const amount=Number($('amount').value||0);
- if(amount<=0)return toast('Enter a payment amount');
+function openPayment(id){selected=debts.find(d=>d.id===id);if(!selected)return;$('amount').value='';$('ref').value='';$('amount').max=selected.balance;$('debtInfo').textContent=`${selected.customerName} • ${selected.id} • Balance: KSh ${money(selected.balance)}`;$('payModal').style.display='flex'}
+async function recordPayment(){
+ if(!selected)return;const amount=Number($('amount').value||0),method=$('method').value,reference=$('ref').value.trim();
+ if(!Number.isFinite(amount)||amount<=0)return toast('Enter a payment amount');
  if(amount>Number(selected.balance)+.009)return toast('Payment is greater than the balance');
- const method=$('method').value,ref=$('ref').value.trim(),oldBalance=Number(selected.balance);
- selected.paid=Number(selected.paid||0)+amount;selected.balance=Math.max(0,oldBalance-amount);
- const payments=JSON.parse(localStorage.getItem(PK)||'[]');
- const payment={id:'PAY-'+Date.now(),date:new Date().toISOString(),invoice:selected.id,customerName:selected.customerName,amount,method,reference:ref,balanceAfter:selected.balance};
- payments.push(payment);localStorage.setItem(PK,JSON.stringify(payments));save();
- $('payModal').style.display='none';
- $('receiptText').innerHTML=`<b>Payment No.:</b> ${esc(payment.id)}<br><b>Invoice:</b> ${esc(selected.id)}<br><b>Customer:</b> ${esc(selected.customerName)}<br><b>Date:</b> ${new Date(payment.date).toLocaleString()}<br><b>Method:</b> ${esc(method)}<br><b>Reference:</b> ${esc(ref||'—')}<br><b>Amount Received:</b> <strong>KSh ${money(amount)}</strong><br><b>Balance Remaining:</b> <strong>KSh ${money(selected.balance)}</strong>`;
- $('receiptModal').style.display='flex';render();toast('Payment recorded');
+ const btn=$('save');btn.disabled=true;btn.textContent='Saving…';
+ const paymentId='PAY-'+Date.now()+'-'+Math.floor(Math.random()*1000),paymentRef=doc(db,'debtPayments',paymentId),debtRef=doc(db,'debts',selected.id);
+ try{
+  const payment=await runTransaction(db,async tx=>{const snap=await tx.get(debtRef);if(!snap.exists())throw new Error('This credit account is missing in Firebase.');const d=snap.data(),balance=Number(d.balance||0);if(amount>balance+.009)throw new Error('The balance changed. Refresh and try again.');const next=Math.max(0,balance-amount),paid=Number(d.paid||0)+amount,record={...(companyId?{companyId}:{}),id:paymentId,date:new Date().toISOString(),invoice:selected.id,customerName:d.customerName||selected.customerName,amount,method,reference,balanceAfter:next,createdAt:serverTimestamp()};tx.update(debtRef,{paid,balance:next,status:next<=.009?'PAID':'OPEN',updatedAt:serverTimestamp()});tx.set(paymentRef,record);return record});
+  selected.paid=Number(selected.paid||0)+amount;selected.balance=Math.max(0,Number(selected.balance)-amount);$('payModal').style.display='none';
+  $('receiptText').innerHTML=`<b>Payment No.:</b> ${esc(payment.id)}<br><b>Invoice:</b> ${esc(payment.invoice)}<br><b>Customer:</b> ${esc(payment.customerName)}<br><b>Date:</b> ${new Date(payment.date).toLocaleString()}<br><b>Method:</b> ${esc(method)}<br><b>Reference:</b> ${esc(reference||'—')}<br><b>Amount Received:</b> <strong>KSh ${money(amount)}</strong><br><b>Balance Remaining:</b> <strong>KSh ${money(payment.balanceAfter)}</strong>`;
+  $('receiptModal').style.display='flex';render();toast('Payment saved to Firebase');
+ }catch(e){console.error('Debt payment save failed',e);toast('Payment not saved: '+(e.message||e.code||'Firebase error'))}
+ finally{btn.disabled=false;btn.textContent='Record Payment'}
+}
+async function migrateLocalRecords(){
+ if(localStorage.getItem('mabrouk_debts_cloud_migrated')==='yes')return;
+ let oldDebts=[],oldPayments=[];try{oldDebts=JSON.parse(localStorage.getItem(DK)||'[]')}catch{}try{oldPayments=JSON.parse(localStorage.getItem(PK)||'[]')}catch{}
+ if(!Array.isArray(oldDebts))oldDebts=[];if(!Array.isArray(oldPayments))oldPayments=[];
+ for(const d of oldDebts){if(!d?.id)continue;const ref=doc(db,'debts',String(d.id)),snap=await getDoc(ref);if(!snap.exists())await setDoc(ref,{...(companyId?{companyId}:{}),...d,id:String(d.id),migratedFromLocal:true,createdAt:serverTimestamp()})}
+ for(const p of oldPayments){if(!p?.id)continue;const ref=doc(db,'debtPayments',String(p.id)),snap=await getDoc(ref);if(!snap.exists())await setDoc(ref,{...(companyId?{companyId}:{}),...p,migratedFromLocal:true,createdAt:serverTimestamp()})}
+ localStorage.setItem('mabrouk_debts_cloud_migrated','yes');
 }
 $('rows').addEventListener('click',e=>{const b=e.target.closest('[data-pay]');if(b)openPayment(b.dataset.pay)});
-$('save').onclick=recordPayment;$('refresh').onclick=render;$('search').oninput=render;$('status').onchange=render;
-$('close').onclick=()=>$('payModal').style.display='none';$('closeReceipt').onclick=()=>$('receiptModal').style.display='none';
-render();
+$('save').onclick=recordPayment;$('refresh').onclick=render;$('search').oninput=render;$('status').onchange=render;$('close').onclick=()=>$('payModal').style.display='none';$('closeReceipt').onclick=()=>$('receiptModal').style.display='none';
+const debtSource=companyId?query(collection(db,'debts'),where('companyId','==',companyId)):collection(db,'debts');
+onSnapshot(debtSource,snap=>{debts=snap.docs.map(d=>({id:d.id,...d.data()}));cloudReady=true;render()},err=>{console.error('Cloud debts unavailable',err);toast('Firebase debts unavailable: '+(err.code||err.message))});
+migrateLocalRecords().catch(e=>{console.error('Debt migration failed',e);toast('Existing local debts were not fully synced: '+(e.message||e.code||''))});
 </script>
 <script src="app-nav.js" defer></script>
 

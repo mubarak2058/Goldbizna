@@ -60,7 +60,7 @@ body{background:#f5f7f6;color:#222;overflow-x:hidden}
 
 <div class="panel" id="addPanel"><div class="panel-head"><h2>Add Product</h2><span id="cloudStatus" class="online">Connecting to Firebase...</span></div>
 <div class="form-grid"><div class="field"><label>Product Name *</label><input id="name" placeholder="e.g. Sugar 1kg"></div><div class="field"><label>Stock *</label><input id="stock" type="number" min="0" step="0.01" placeholder="e.g. 20"></div><div class="field"><label>Buying / Cost Price *</label><input id="cost" type="number" min="0" step="0.01" placeholder="e.g. 90"></div><div class="field"><label>Selling Price *</label><input id="price" type="number" min="0" step="0.01" placeholder="e.g. 120"></div><div class="field"><label>Low Stock Level</label><input id="low" type="number" min="0" step="0.01" value="5"></div><div class="field"><label>SKU / Barcode (optional)</label><input id="sku" placeholder="Optional code"></div></div>
-<div style="padding:0 18px 14px;color:#6b736b;font-size:11px">Opening stock uses the entered buying cost as its starting average. New purchases automatically recalculate the weighted-average buying cost and keep their purchase history.</div><div class="actions2"><button class="btn" onclick="addProduct()">Save Product</button><button class="btn secondary" onclick="resetForm()">Clear</button></div></div>
+<div style="padding:0 18px 14px;color:#6b736b;font-size:11px">Opening stock uses the entered buying cost as its starting average. New purchases automatically recalculate the weighted-average buying cost and keep their purchase history.</div><div style="padding:14px 18px;background:#fffafa;border-top:1px solid #f2dddd"><b style="font-size:13px">Pricing helper (optional)</b><div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:9px"><div class="field" style="width:150px"><label>Target gross margin (%)</label><input id="targetMargin" type="number" min="0" max="99.99" step="0.5" value="20"></div><button class="btn secondary" type="button" onclick="calculateSuggestedPrice()">Calculate suggestion</button><button class="btn" id="useSuggestedPriceBtn" type="button" onclick="useSuggestedPrice()" disabled>Use suggested price</button></div><div id="pricingSuggestion" style="font-size:11px;color:#6b736b;margin-top:8px">Enter the buying cost, then calculate. The suggested price excludes transport, packaging, tax and other expenses.</div></div><div class="actions2"><button class="btn" onclick="addProduct()">Save Product</button><button class="btn secondary" onclick="resetForm()">Clear</button></div></div>
 
 <div class="panel" id="intelligencePanel"><div class="panel-head"><div><h2>Inventory Intelligence Centre</h2><div class="intel-muted">Live stock health, sales movement and practical restocking signals</div></div><span id="intelStatus" class="online">Preparing insights…</span></div><div class="intel-grid"><div class="intel-card"><small>Stock investment</small><b id="intelInvestment">KSh 0.00</b></div><div class="intel-card"><small>Expected gross profit in stock</small><b id="intelExpectedProfit">KSh 0.00</b></div><div class="intel-card"><small>Products needing attention</small><b id="intelAttention">0</b></div><div class="intel-card"><small>Sales units tracked (30 days)</small><b id="intelUnitsSold">0</b></div></div><div class="intel-grid" style="padding-top:0"><div class="intel-card"><small>Fastest-moving product</small><b id="intelFast">—</b></div><div class="intel-card"><small>Highest gross-profit product</small><b id="intelProfitLeader">—</b></div><div class="intel-card"><small>Below-cost selling products</small><b id="intelLoss">0</b></div><div class="intel-card"><small>Slow / no recent sales</small><b id="intelSlow">0</b></div></div><div class="intel-list"><h3>Restocking recommendations</h3><ul id="intelRestock"><li class="intel-muted">Waiting for inventory and sales data…</li></ul><h3>Price protection</h3><ul id="intelPriceAlerts"><li class="intel-muted">No alerts yet.</li></ul><h3>Recent stock activity</h3><ul id="intelMovements"><li class="intel-muted">Waiting for stock movement data…</li></ul><p class="intel-muted" style="margin-top:8px">Restock suggestions use the last 30 days of recorded sales and target approximately 7 days of stock. They are recommendations only; no stock or prices are changed automatically.</p></div></div>
 <div class="panel"><div class="panel-head"><h2>Products</h2><span id="countLabel" style="font-size:11px;color:#777"></span></div><div class="searchbar"><input id="filter" placeholder="Search product or SKU..." oninput="render()"><select id="statusFilter" onchange="render()"><option value="all">All products</option><option value="low">Low stock</option><option value="out">Out of stock</option><option value="loss">Selling at a loss</option></select><button class="btn secondary" onclick="exportInventory()">Export stock &amp; profit CSV</button></div><div class="filter-note">Stock cost is valued at buying price. Potential profit is estimated before expenses, tax and discounts.</div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Stock</th><th>Average Buying Cost</th><th>Latest Purchase Cost</th><th>Selling Price</th><th>Profit / Unit</th><th>Margin %</th><th>Stock Cost</th><th>Potential Profit</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div></div>
@@ -129,7 +129,7 @@ function renderIntelligence(){
  const ranked=[...products].map(p=>({p,qty:sold.get(p.id)||0,profit:profitByProduct.get(p.id)||0})).sort((a,b)=>b.qty-a.qty);
  const fast=ranked.find(x=>x.qty>0),leader=[...ranked].sort((a,b)=>b.profit-a.profit).find(x=>x.profit>0);
  const needs=products.filter(p=>stockOf(p)<=lowOf(p));const losses=products.filter(p=>priceOf(p)<costOf(p));const slow=products.filter(p=>!sold.get(p.id));
- $('intelInvestment').textContent=money(invest);$('intelExpectedProfit').textContent=money(expected);$('intelAttention').textContent=needs.length+losses.length;$('intelUnitsSold').textContent=units.toLocaleString();$('intelFast').textContent=fast?nameOf(fast.p)+' ('+fast.qty+')':'No sales yet';$('intelProfitLeader').textContent=leader?nameOf(leader.p):'No profit data';$('intelLoss').textContent=losses.length;$('intelSlow').textContent=slow.length;
+ $('intelInvestment').textContent=money(invest);$('intelExpectedProfit').textContent=money(expected);$('intelAttention').textContent=new Set([...needs,...losses].map(p=>p.id)).size;$('intelUnitsSold').textContent=units.toLocaleString();$('intelFast').textContent=fast?nameOf(fast.p)+' ('+fast.qty+')':'No sales yet';$('intelProfitLeader').textContent=leader?nameOf(leader.p):'No profit data';$('intelLoss').textContent=losses.length;$('intelSlow').textContent=slow.length;
  const restock=ranked.filter(x=>x.qty>0).map(x=>{const daily=x.qty/30,target=Math.ceil(daily*7),short=Math.max(0,target-stockOf(x.p));return{...x,target,short}}).filter(x=>x.short>0).sort((a,b)=>b.short-a.short).slice(0,8);
  $('intelRestock').innerHTML=restock.length?restock.map(x=>'<li><span><b>'+esc(nameOf(x.p))+'</b><br><span class="intel-muted">7-day target: '+x.target+' · Current: '+stockOf(x.p)+'</span></span><span class="intel-tag">Buy about '+x.short+'</span></li>').join(''):'<li class="intel-muted">No immediate sales-based restocking recommendation.</li>';
  $('intelPriceAlerts').innerHTML=losses.length?losses.slice(0,8).map(p=>'<li><span><b>'+esc(nameOf(p))+'</b><br><span class="intel-muted">Cost '+money(costOf(p))+' · Selling '+money(priceOf(p))+'</span></span><span class="intel-tag">Loss '+money(costOf(p)-priceOf(p))+'/unit</span></li>').join(''):'<li class="intel-muted">All listed selling prices are at or above average cost.</li>';
@@ -241,7 +241,8 @@ async function editProduct(id){
 }
 
 async function delProduct(id){
-  if(!confirm('Delete this product from inventory?'))return;
+  const p=products.find(x=>x.id===id);if(!p)return;
+  if(!confirm('Delete '+nameOf(p)+' from active inventory? Existing sales history will remain.'))return;
 
   try{
     const deletedProduct={...p};
@@ -269,8 +270,23 @@ function exportInventory(){
   document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
 }
 
+let suggestedPrice=null;
+function calculateSuggestedPrice(){
+  const cost=Number($('cost').value),target=Number($('targetMargin').value);
+  if(!Number.isFinite(cost)||cost<0)return alert('Enter a valid buying cost first.');
+  if(!Number.isFinite(target)||target<0||target>=100)return alert('Target gross margin must be from 0% to less than 100%.');
+  suggestedPrice=Math.round((cost/(1-target/100)+Number.EPSILON)*100)/100;
+  $('pricingSuggestion').textContent='Suggested selling price: '+money(suggestedPrice)+' · Gross profit per unit: '+money(suggestedPrice-cost)+' · Target gross margin: '+target.toFixed(2)+'%';
+  $('useSuggestedPriceBtn').disabled=false;
+}
+function useSuggestedPrice(){
+  if(suggestedPrice===null)return calculateSuggestedPrice();
+  $('price').value=suggestedPrice.toFixed(2);
+  $('pricingSuggestion').textContent='Suggested price applied to the Selling Price field. Review it before saving.';
+}
+$('cost').addEventListener('input',()=>{suggestedPrice=null;$('useSuggestedPriceBtn').disabled=true;$('pricingSuggestion').textContent='Buying cost changed. Calculate a fresh suggestion.';});
 function resetForm(){
-  $('name').value='';$('stock').value='';$('cost').value='';$('price').value='';$('low').value=5;$('sku').value='';
+  $('name').value='';$('stock').value='';$('cost').value='';$('price').value='';$('low').value=5;$('sku').value='';$('targetMargin').value=20;suggestedPrice=null;$('useSuggestedPriceBtn').disabled=true;$('pricingSuggestion').textContent='Enter the buying cost, then calculate. The suggested price excludes transport, packaging, tax and other expenses.';
 }
 
 function focusName(){

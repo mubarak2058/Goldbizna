@@ -187,8 +187,7 @@ function exportCSV(){
  const a=filteredSales();if(!a.length)return alert('No sales to export.');
  const rows=[['Receipt','Date','Customer','Served By','Payment Method','Total']];
  a.forEach(s=>rows.push([s.id,new Date(s.date).toLocaleString(),s.customerName||'Walk-in Customer',s.servedBy||'User',s.paymentMethod||'',Number(s.total||0).toFixed(2)]));
- const blob=new Blob([rows.map(r=>r.map(csvCell).join(',')).join('
-')],{type:'text/csv;charset=utf-8'});
+ const blob=new Blob([rows.map(r=>r.map(csvCell).join(',')).join('\\n')],{type:'text/csv;charset=utf-8'});
  const url=URL.createObjectURL(blob),aEl=document.createElement('a');aEl.href=url;aEl.download='mabrouk_traders_sales_report.csv';aEl.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function renderAll(){

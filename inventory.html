@@ -14,7 +14,7 @@ body{background:#f5f7f6;color:#222;overflow-x:hidden}
 .main{margin-left:225px;padding-top:64px;min-height:100vh}.content{padding:25px}
 .page-head{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:18px}.page-head h1{font-size:27px}.page-head p{color:#777;margin-top:5px;font-size:13px}
 .btn{border:0;background:#087a0b;color:#fff;border-radius:7px;padding:10px 14px;cursor:pointer;font-weight:700}.btn.secondary{background:#fff;color:#333;border:1px solid #d5ddd5}.btn.danger{background:#e52d32}.actions{display:flex;gap:8px;flex-wrap:wrap}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}.stat{background:#fff;border:1px solid #e3e7e5;border-radius:10px;padding:16px}.stat small{color:#777}.stat b{display:block;font-size:22px;color:#087a0b;margin-top:7px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}.stat{background:#fff;border:1px solid #e3e7e5;border-radius:10px;padding:16px}.stat small{color:#777}.stat b{display:block;font-size:22px;color:#087a0b;margin-top:7px}
 .panel{background:#fff;border:1px solid #e3e7e5;border-radius:10px;margin-top:16px;box-shadow:0 2px 6px #0000000b}.panel-head{padding:16px 18px;border-bottom:1px solid #e7e9e8;display:flex;justify-content:space-between;align-items:center;gap:10px}.panel-head h2{font-size:17px}
 .form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;padding:18px}.field label{display:block;font-size:12px;color:#666;margin-bottom:6px;font-weight:700}.field input{width:100%;padding:11px;border:1px solid #d7ded8;border-radius:7px;outline:0}.field input:focus{border-color:#087a0b;box-shadow:0 0 0 3px #087a0b14}.hint{font-size:10px;color:#7c847c;margin-top:5px}.actions2{padding:0 18px 18px;display:flex;gap:8px}
 .searchbar{padding:14px 18px;display:flex;gap:9px}.searchbar input{flex:1;padding:11px;border:1px solid #d7ded8;border-radius:7px}
@@ -53,13 +53,13 @@ body{background:#f5f7f6;color:#222;overflow-x:hidden}
 
 <div id="authNote" class="auth-note"></div>
 
-<div class="stats"><div class="stat"><small>Products</small><b id="productCount">0</b></div><div class="stat"><small>Units in Stock</small><b id="units">0</b></div><div class="stat"><small>Stock Cost Value</small><b id="costValue">KSh 0.00</b></div><div class="stat"><small>Potential Sales Value</small><b id="salesValue">KSh 0.00</b></div></div>
+<div class="stats"><div class="stat"><small>Products</small><b id="productCount">0</b></div><div class="stat"><small>Units in Stock</small><b id="units">0</b></div><div class="stat"><small>Stock Cost Value</small><b id="costValue">KSh 0.00</b></div><div class="stat"><small>Potential Sales Value</small><b id="salesValue">KSh 0.00</b></div><div class="stat"><small>Potential Gross Profit</small><b id="potentialProfit">KSh 0.00</b></div><div class="stat"><small>Average Gross Margin</small><b id="averageMargin">0.00%</b></div></div>
 
 <div class="panel" id="addPanel"><div class="panel-head"><h2>Add Product</h2><span id="cloudStatus" class="online">Connecting to Firebase...</span></div>
 <div class="form-grid"><div class="field"><label>Product Name *</label><input id="name" placeholder="e.g. Sugar 1kg"></div><div class="field"><label>Stock *</label><input id="stock" type="number" min="0" step="0.01" placeholder="e.g. 20"></div><div class="field"><label>Buying / Cost Price *</label><input id="cost" type="number" min="0" step="0.01" placeholder="e.g. 90"></div><div class="field"><label>Selling Price *</label><input id="price" type="number" min="0" step="0.01" placeholder="e.g. 120"></div><div class="field"><label>Low Stock Level</label><input id="low" type="number" min="0" step="0.01" value="5"></div><div class="field"><label>SKU / Barcode (optional)</label><input id="sku" placeholder="Optional code"></div></div>
 <div class="actions2"><button class="btn" onclick="addProduct()">Save Product</button><button class="btn secondary" onclick="resetForm()">Clear</button></div></div>
 
-<div class="panel"><div class="panel-head"><h2>Products</h2><span id="countLabel" style="font-size:11px;color:#777"></span></div><div class="searchbar"><input id="filter" placeholder="Search product or SKU..." oninput="render()"></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Stock</th><th>Buying Cost</th><th>Selling Price</th><th>Margin</th><th>Stock Value</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+<div class="panel"><div class="panel-head"><h2>Products</h2><span id="countLabel" style="font-size:11px;color:#777"></span></div><div class="searchbar"><input id="filter" placeholder="Search product or SKU..." oninput="render()"></div><div class="table-wrap"><table><thead><tr><th>Product</th><th>Stock</th><th>Buying Cost</th><th>Selling Price</th><th>Profit / Unit</th><th>Margin %</th><th>Stock Cost</th><th>Potential Profit</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div></div>
 </section></main>
 
 <script type="module">
@@ -90,15 +90,19 @@ function render(){
   const q=$('filter').value.trim().toLowerCase();
   const list=products.filter(p=>!q||nameOf(p).toLowerCase().includes(q)||codeOf(p).toLowerCase().includes(q));
   $('rows').innerHTML=list.length?list.map(p=>{
-    const c=costOf(p),sp=priceOf(p),m=margin(p),st=stockOf(p);
-    return `<tr><td><b>${esc(nameOf(p))}</b>${codeOf(p)?`<div style="font-size:9px;color:#888">${esc(codeOf(p))}</div>`:''}</td><td>${st}</td><td>${money(c)}</td><td>${money(sp)}</td><td><span class="badge ${m>=0?'good':'bad'}">${money(m)} / unit</span></td><td>${money(st*sp)}</td><td>${status(p)}</td><td><button class="btn secondary" onclick="editProduct('${p.id}')">Edit</button> <button class="btn danger" onclick="delProduct('${p.id}')">Delete</button></td></tr>`
-  }).join(''):'<tr><td colspan="8" class="empty">No products found.</td></tr>';
+    const c=costOf(p),sp=priceOf(p),m=margin(p),st=stockOf(p),pct=sp>0?(m/sp)*100:0;
+    return `<tr><td><b>${esc(nameOf(p))}</b>${codeOf(p)?`<div style="font-size:9px;color:#888">${esc(codeOf(p))}</div>`:''}</td><td>${st}</td><td>${money(c)}</td><td>${money(sp)}</td><td><span class="badge ${m>=0?'good':'bad'}">${money(m)} / unit</span></td><td><span class="badge ${pct>=0?'good':'bad'}">${pct.toFixed(2)}%</span></td><td>${money(st*c)}</td><td>${money(st*m)}</td><td>${status(p)}</td><td><button class="btn secondary" onclick="editProduct('${p.id}')">Edit</button> <button class="btn danger" onclick="delProduct('${p.id}')">Delete</button></td></tr>`
+  }).join(''):'<tr><td colspan="10" class="empty">No products found.</td></tr>';
 
   $('countLabel').textContent=products.length+' product'+(products.length===1?'':'s');
   $('productCount').textContent=products.length;
   $('units').textContent=products.reduce((n,p)=>n+stockOf(p),0);
   $('costValue').textContent=money(products.reduce((n,p)=>n+stockOf(p)*costOf(p),0));
   $('salesValue').textContent=money(products.reduce((n,p)=>n+stockOf(p)*priceOf(p),0));
+  const totalCost=products.reduce((n,p)=>n+stockOf(p)*costOf(p),0);
+  const totalSales=products.reduce((n,p)=>n+stockOf(p)*priceOf(p),0);
+  $('potentialProfit').textContent=money(totalSales-totalCost);
+  $('averageMargin').textContent=(totalSales>0?((totalSales-totalCost)/totalSales*100):0).toFixed(2)+'%';
   $('userName').textContent=localStorage.getItem('goldbizna_username')||'User';
 }
 
@@ -141,6 +145,7 @@ async function addProduct(){
   if(!Number.isFinite(stock)||stock<0)return alert('Enter a valid stock quantity.');
   if(!Number.isFinite(cost)||cost<0)return alert('Enter a valid buying/cost price.');
   if(!Number.isFinite(price)||price<0)return alert('Enter a valid selling price.');
+  if(price<cost&&!confirm('Warning: selling price is below buying price. This product will make a loss of '+money(cost-price)+' per unit. Save anyway?'))return;
 
   try{
     setCloudStatus('Saving product...',true);
@@ -175,6 +180,7 @@ async function editProduct(id){
 
   const c=Number(nc),sp=Number(ns),stock=Number(st),lo=Number(low);
   if([c,sp,stock,lo].some(x=>!Number.isFinite(x)||x<0))return alert('Invalid value. Product was not changed.');
+  if(sp<c&&!confirm('Warning: selling price is below buying price. This product will make a loss of '+money(c-sp)+' per unit. Save anyway?'))return;
 
   try{
     await updateDoc(doc(db,'inventory',id),{costPrice:c,price:sp,stock,low:lo,updatedAt:serverTimestamp()});

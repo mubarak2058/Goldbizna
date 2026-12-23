@@ -180,7 +180,7 @@ async function syncExistingSalesToCloud(){
 function updateSummary(){
  if(!salesSummaryReady){$('todaySales').textContent=salesSummaryError?'Unavailable':'Loading…';$('todayProfit').textContent=salesSummaryError?'Unavailable':'Loading…';$('todayTx').textContent=salesSummaryError?'—':'…';}
  else if(salesSummaryError){$('todaySales').textContent='Unavailable';$('todayProfit').textContent='Unavailable';$('todayTx').textContent='—';}
- else{const now=new Date(),day=cloudSales.filter(s=>{const d=s.date?.toDate?s.date.toDate():new Date(s.date);return !Number.isNaN(d.getTime())&&d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()&&d.getDate()===now.getDate()&&String(s.status||'').toUpperCase()!=='CREDIT'&&String(s.paymentMethod||'').toLowerCase()!=='credit');$('todaySales').textContent='KSh '+money(day.reduce((a,s)=>a+Number(s.total||0),0));$('todayProfit').textContent='KSh '+money(day.reduce((a,s)=>a+Number(s.grossProfit||0),0));$('todayTx').textContent=day.length;}
+ else{const now=new Date(),day=cloudSales.filter(s=>{const d=s.date?.toDate?s.date.toDate():new Date(s.date);return !Number.isNaN(d.getTime())&&d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()&&d.getDate()===now.getDate()&&String(s.status||'').toUpperCase()!=='CREDIT'&&String(s.paymentMethod||'').toLowerCase()!=='credit'});$('todaySales').textContent='KSh '+money(day.reduce((a,s)=>a+Number(s.total||0),0));$('todayProfit').textContent='KSh '+money(day.reduce((a,s)=>a+Number(s.grossProfit||0),0));$('todayTx').textContent=day.length;}
  if(!debtSummaryReady)$('creditOutstanding').textContent=debtSummaryError?'Unavailable':'Loading…';
  else if(debtSummaryError)$('creditOutstanding').textContent='Unavailable';
  else $('creditOutstanding').textContent='KSh '+money(cloudDebts.reduce((a,d)=>a+Math.max(0,Number(d.balance??(Number(d.amount||0)-Number(d.paid||0)))),0));
@@ -275,7 +275,19 @@ function startPosInventoryListener(){
   setPosInventoryStatus('POS could not start its Firebase inventory listener: '+(err?.message||err),'error',true);
  }
 }
-window.addEventListener('online',()=>{if(!inventoryReady)startPosInventoryListener()});
+window.addEventListener('online',()=>{if(!inventoryReady&&auth.currentUser)startPosInventoryListener()});
 window.addEventListener('offline',()=>{if(!inventoryReady)setPosInventoryStatus('Internet connection lost. Reconnect, then tap Retry.','error',true)});
-startPosInventoryListener();
+function startPosInventoryAfterAuth(){
+ if(!auth.currentUser){
+  setPosInventoryStatus('Waiting for secure Firebase sign-in…','wait');
+  return;
+ }
+ startPosInventoryListener();
+}
+if(document.documentElement.classList.contains('mt-auth-ready')){
+ startPosInventoryAfterAuth();
+}else{
+ setPosInventoryStatus('Waiting for secure Firebase sign-in…','wait');
+ document.addEventListener('mabrouk-auth-ready',startPosInventoryAfterAuth,{once:true});
+}
 </script></body></html>

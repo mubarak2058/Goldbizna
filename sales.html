@@ -97,7 +97,7 @@ th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #edf0ed;font-siz
 
 <script type="module">
 import { db } from './firebase.js';
-import { collection, onSnapshot, doc, deleteDoc, query, where } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+import { collection, onSnapshot, query, where } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
 const SK='goldbizna_sales';
 const companyId=new URLSearchParams(location.search).get('companyId')||'';
 const salesSource=companyId?query(collection(db,'sales'),where('companyId','==',companyId)):collection(db,'sales');
@@ -108,7 +108,7 @@ const money=n=>Number(n||0).toFixed(2);
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 function load(){return sales}
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.st);window.st=setTimeout(()=>$('toast').style.display='none',1800)}
-function saleDateKey(value){if(!value)return '';const dt=new Date(value);return isNaN(dt.getTime())?'':dt.toISOString().slice(0,10)}
+function saleDateKey(value){if(!value)return '';let dt;try{dt=value?.toDate?value.toDate():new Date(value)}catch{return ''}if(!(dt instanceof Date)||!Number.isFinite(dt.getTime()))return '';return [dt.getFullYear(),String(dt.getMonth()+1).padStart(2,'0'),String(dt.getDate()).padStart(2,'0')].join('-')}
 
 function render(){
  load();
@@ -140,14 +140,14 @@ function render(){
   <td>${qty}</td><td><b>KSh ${money(s.total)}</b></td><td>${esc(s.paymentMethod||'—')}${Number(s.change||0)>0?'<br><small>Change: KSh '+money(s.change)+'</small>':''}</td>
   <td><span class="badge ${s.status==='CREDIT'?'credit':'paid'}">${esc(s.status||'PAID')}</span></td>
   <td><button class="action green" data-view="${esc(s.id)}">View</button>
-  <button class="action red" data-delete="${esc(s.id)}">Delete</button></td>
+  </td>
   </tr>`;
  }).join(''):'<tr><td colspan="8" class="empty">No sales found matching your search.</td></tr>';
 
  $('resultInfo').textContent=`Showing ${filtered.length} of ${paidSales.length} paid sales · Credit sales are in Credit & Debts`;
 
  const total=paidSales.reduce((a,s)=>a+Number(s.total||0),0);
- const todayKey=new Date().toISOString().slice(0,10);
+ const todayKey=saleDateKey(new Date());
  const today=paidSales.filter(s=>saleDateKey(s.date)===todayKey);
  $('totalSales').textContent='KSh '+money(total);
  $('todaySales').textContent='KSh '+money(today.reduce((a,s)=>a+Number(s.total||0),0));
@@ -166,16 +166,9 @@ function show(id){
  $('grand').textContent='Sale Total: KSh '+money(s.total)+' · Change: KSh '+money(s.change||0);
  $('detailModal').style.display='flex';
 }
-async function del(id){
- const s=sales.find(x=>String(x.id)===String(id));if(!s)return;
- if(!confirm('Delete this sale from sales history? Inventory will NOT be restored automatically.'))return;
- try{await deleteDoc(doc(db,'sales',String(id)));toast('Sale removed from cloud history');}catch(error){console.error(error);toast('Could not delete sale from Firebase: '+(error.code||error.message));}
-}
-
 $('rows').addEventListener('click',e=>{
- const v=e.target.closest('[data-view]'),d=e.target.closest('[data-delete]');
+ const v=e.target.closest('[data-view]');
  if(v)show(v.dataset.view);
- if(d)del(d.dataset.delete);
 });
 ['search','customerSearch','amountSearch'].forEach(id=>$(id).addEventListener('input',render));
 $('method').addEventListener('change',render);

@@ -36,6 +36,54 @@ body{background:#b5121b;color:#242424}
 .sideTitle{color:#8e1018}
 footer{background:#fff!important;color:#b5121b!important}
 @media print{body{background:#fff!important}}
+
+/* Compact POS defaults: show customer details, company PIN and served-by only. */
+body:has(.cart) .summaryStrip{display:none!important}
+body:has(.cart) .customers{
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:6px 8px!important;padding:7px 9px!important;margin:0 0 6px!important;
+}
+body:has(.cart) .customersTitle{font-size:11px!important}
+body:has(.cart) .customers .saleTools,
+body:has(.cart) .customers #tillNo,
+body:has(.cart) .customers #orderRef,
+body:has(.cart) .customers #discount,
+body:has(.cart) .customers #saleNote{display:none!important}
+body:has(.cart) .customers .field:has(#tillNo),
+body:has(.cart) .customers .field:has(#orderRef),
+body:has(.cart) .customers .field:has(#discount),
+body:has(.cart) .customers .field:has(#saleNote){display:none!important}
+body:has(.cart) .customers .control{height:32px!important;min-height:32px!important;font-size:12px!important}
+body:has(.cart) .customers .field label{font-size:10px!important;margin-bottom:3px!important}
+body:has(.cart) .customers #newCustomerBtn{height:32px!important}
+body:has(.cart) .customers .saleTools{display:none!important}
+body:has(.cart) .actions{margin-top:5px!important;padding:5px!important;min-height:0!important}
+body:has(.cart) .actions #clearAllBtn,
+body:has(.cart) .actions #suspendBtn,
+body:has(.cart) .actions #quoteBtn,
+body:has(.cart) .actions #clearCartBtn,
+body:has(.cart) .actions #reprintBtn{display:none!important}
+body:has(.cart) .actions #moreBtn{height:32px!important;padding:0 10px!important;font-size:11px!important}
+body:has(.cart) .actions #paymentBtn{height:36px!important;padding:0 16px!important}
+body:has(.cart).pos-more .customers .field:has(#tillNo),
+body:has(.cart).pos-more .customers .field:has(#orderRef),
+body:has(.cart).pos-more .customers .field:has(#discount),
+body:has(.cart).pos-more .customers .field:has(#saleNote){display:block!important}
+body:has(.cart).pos-more .customers .saleTools{display:grid!important}
+body:has(.cart).pos-more .actions #clearAllBtn,
+body:has(.cart).pos-more .actions #suspendBtn,
+body:has(.cart).pos-more .actions #quoteBtn,
+body:has(.cart).pos-more .actions #clearCartBtn,
+body:has(.cart).pos-more .actions #reprintBtn{display:inline-flex!important;align-items:center}
+@media(max-width:640px){
+ body:has(.cart) .customers{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px 6px!important}
+ body:has(.cart) .customersTitle{grid-column:1/-1}
+ body:has(.cart) .customers .field{min-width:0}
+ body:has(.cart) .customers .control{height:29px!important;min-height:29px!important;padding:0 6px!important;font-size:11px!important}
+ body:has(.cart) .customers #newCustomerBtn{height:29px!important}
+ body:has(.cart) .actions{gap:4px!important}
+}
+
 </style>  <link rel="stylesheet" href="premium.css?v=2026-11-24-fit22-fit">
 <style id="mt-auth-lock">html:not(.mt-auth-ready) body{visibility:hidden!important}</style><script type="module" src="./auth.js"></script></head>
 <body>
@@ -173,7 +221,7 @@ function managerAuthorizeReprint(){
   showReceipt(last);printReceiptForSale(last,true);toast('Manager-authorized receipt reprint');
 }
 function closeReceipt(){$('receiptOverlay').style.display='none';document.body.style.overflow=''}
-$('discount').addEventListener('input',render);$('customerSelect').addEventListener('input',()=>{$('customerResults').style.display='none'});$('search').addEventListener('input',searchProducts);$('search').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();scanBarcode()}});$('focusBtn').onclick=()=>$('search').focus();$('results').addEventListener('click',e=>{const el=e.target.closest('[data-add]');if(el)add(Number(el.dataset.add))});$('quick').addEventListener('click',e=>{const el=e.target.closest('[data-quick]');if(el)add(Number(el.dataset.quick))});$('list').addEventListener('click',e=>{const q=e.target.closest('[data-q]'),d=e.target.closest('[data-del]');if(q)changeQty(Number(q.dataset.q),Number(q.dataset.d));if(d)removeItem(Number(d.dataset.del))});$('list').addEventListener('change',e=>{const el=e.target.closest('[data-input]'),u=e.target.closest('[data-uom]');if(el)setQty(Number(el.dataset.input),el.value);if(u){const x=cart.find(a=>a.index===Number(u.dataset.uom));if(x)x.uom=u.value.trim()||'PC'}});$('clearCartBtn').onclick=clearCart;$('clearAllBtn').onclick=clearAll;$('suspendBtn').onclick=holdCurrentCart;$('bagBtn').onclick=restoreLastHeld;$('paymentBtn').onclick=openPay;$('payClose').onclick=closePay;document.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>payForm(b.dataset.pay));$('printReceipt').onclick=()=>managerAuthorizeReprint();$('closeReceipt').onclick=closeReceipt;$('reprintBtn').onclick=managerAuthorizeReprint;$('quoteBtn').onclick=()=>toast('Quotation feature ready');$('moreBtn').onclick=()=>toast('More POS options');$('menuBtn').onclick=()=>toast("MABROUK TRADER'S POS menu");$('userBtn').onclick=()=>toast('Current user: '+(localStorage.getItem(UK)||'User'));document.addEventListener('keydown',e=>{if($('receiptOverlay').style.display==='block'&&e.key==='Escape')closeReceipt()});renderSalesperson();render();updateSummary();syncExistingSalesToCloud();
+$('discount').addEventListener('input',render);$('customerSelect').addEventListener('input',()=>{$('customerResults').style.display='none'});$('search').addEventListener('input',searchProducts);$('search').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();scanBarcode()}});$('focusBtn').onclick=()=>$('search').focus();$('results').addEventListener('click',e=>{const el=e.target.closest('[data-add]');if(el)add(Number(el.dataset.add))});$('quick').addEventListener('click',e=>{const el=e.target.closest('[data-quick]');if(el)add(Number(el.dataset.quick))});$('list').addEventListener('click',e=>{const q=e.target.closest('[data-q]'),d=e.target.closest('[data-del]');if(q)changeQty(Number(q.dataset.q),Number(q.dataset.d));if(d)removeItem(Number(d.dataset.del))});$('list').addEventListener('change',e=>{const el=e.target.closest('[data-input]'),u=e.target.closest('[data-uom]');if(el)setQty(Number(el.dataset.input),el.value);if(u){const x=cart.find(a=>a.index===Number(u.dataset.uom));if(x)x.uom=u.value.trim()||'PC'}});$('clearCartBtn').onclick=clearCart;$('clearAllBtn').onclick=clearAll;$('suspendBtn').onclick=holdCurrentCart;$('bagBtn').onclick=restoreLastHeld;$('paymentBtn').onclick=openPay;$('payClose').onclick=closePay;document.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>payForm(b.dataset.pay));$('printReceipt').onclick=()=>managerAuthorizeReprint();$('closeReceipt').onclick=closeReceipt;$('reprintBtn').onclick=managerAuthorizeReprint;$('quoteBtn').onclick=()=>toast('Quotation feature ready');$('moreBtn').onclick=()=>{document.body.classList.toggle('pos-more');$('moreBtn').textContent=document.body.classList.contains('pos-more')?'Hide Options ⌃':'More Options ⌄'};$('menuBtn').onclick=()=>toast("MABROUK TRADER'S POS menu");$('userBtn').onclick=()=>toast('Current user: '+(localStorage.getItem(UK)||'User'));document.addEventListener('keydown',e=>{if($('receiptOverlay').style.display==='block'&&e.key==='Escape')closeReceipt()});renderSalesperson();render();updateSummary();syncExistingSalesToCloud();
 const salesSummaryRef=collection(db,'sales'),debtSummaryRef=collection(db,'debts');
 const salesSummarySource=companyId?query(salesSummaryRef,where('companyId','==',companyId)):salesSummaryRef;
 const debtSummarySource=companyId?query(debtSummaryRef,where('companyId','==',companyId)):debtSummaryRef;

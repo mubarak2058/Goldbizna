@@ -22,7 +22,7 @@ input:focus,select:focus{border-color:#087a0b;box-shadow:0 0 0 2px #087a0b18}
 .filterLabel{display:block;font-size:9px;font-weight:900;color:#687168;text-transform:uppercase;margin-bottom:4px}.filterBox{min-width:0}
 .tableWrap{overflow:auto}.table{width:100%;border-collapse:collapse;min-width:1000px}
 th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #edf0ed;font-size:12px}th{background:#f5f8f5;color:#687168;font-size:10px;text-transform:uppercase}
-.badge{display:inline-block;padding:5px 8px;border-radius:20px;font-size:10px;font-weight:900}.paid{background:#e7f7e8;color:#087a0b}.credit{background:#fff0d2;color:#8a6100}
+.badge{display:inline-block;padding:5px 8px;border-radius:20px;font-size:10px;font-weight:900}.paid{background:#e7f7e8;color:#087a0b}.credit{background:#fff0d2;color:#8a6100}.refunded{background:#ffe5e5;color:#b42323}.partial{background:#fff0d2;color:#8a6100}
 .action{border:1px solid #ccd4cc;background:#fff;border-radius:6px;padding:7px 9px;cursor:pointer;font-weight:700;font-size:11px}.action.green{background:#087a0b;color:#fff;border-color:#087a0b}.action.red{background:#fff0f0;color:#b21f1f;border-color:#efbcbc}
 .empty{text-align:center;padding:45px;color:#7c857c}.resultInfo{padding:10px 15px;font-size:11px;color:#687168;border-bottom:1px solid #edf0ed;background:#fafcfa}
 .modal{display:none;position:fixed;inset:0;background:#0009;z-index:100;align-items:center;justify-content:center;padding:15px}
@@ -42,7 +42,7 @@ th,td{text-align:left;padding:13px 14px;border-bottom:1px solid #edf0ed;font-siz
 <body>
 <header class="top">
 <div class="brand">🛒 MABROUK TRADER'S</div><div class="spacer"></div>
-<a href="pos.html">← POS</a><a href="debts.html">Credit & Debts</a>
+<a href="pos.html">← POS</a><a href="returns.html">Returns & Refunds</a><a href="debts.html">Credit & Debts</a>
 </header>
 
 <main class="page">
@@ -130,9 +130,11 @@ function formatDate(value){
  return new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short'}).format(d);
 }
 function netCollected(s){
- return Math.max(0,Number(s.cashRetained??(Number(s.received??s.total??0)-Number(s.change||0))));
+ return Math.max(0,Number(s.cashRetained??(Number(s.received??s.total??0)-Number(s.change||0)))-Number(s.refundedAmount||0));
 }
 function isCredit(s){return s.status==='CREDIT'||s.paymentMethod==='Credit'}
+function netSale(s){return Math.max(0,Number(s.total||0)-Number(s.refundedAmount||0))}
+function netProfit(s){return Number(s.grossProfit||0)-Number(s.refundedProfit||0)}
 function searchText(s){
  const itemText=(s.items||[]).flatMap(x=>[x.name,x.sku,x.productId,x.uom]).filter(Boolean).join(' ');
  const paymentText=Object.entries(s.paymentBreakdown||{}).map(([k,v])=>k+' '+v).join(' ');
@@ -155,7 +157,7 @@ function filteredSales(){
  return sales.filter(s=>!isCredit(s)).filter(s=>{
   const name=String(s.customerName||'Walk-in Customer').toLowerCase();
   const key=saleDateKey(s.date);
-  const value=Number(s.total||0);
+  const value=netSale(s);
   return (!q||searchText(s).includes(q))
    &&(!customer||name.includes(customer))
    &&(!from||key>=from)
@@ -169,10 +171,10 @@ function render(){
  const filtered=filteredSales();
  const todayKey=saleDateKey(new Date());
  const today=paidSales.filter(s=>saleDateKey(s.date)===todayKey);
- $('totalSales').textContent='KSh '+money(paidSales.reduce((a,s)=>a+Number(s.total||0),0));
- $('todaySales').textContent='KSh '+money(today.reduce((a,s)=>a+Number(s.total||0),0));
+ $('totalSales').textContent='KSh '+money(paidSales.reduce((a,s)=>a+netSale(s),0));
+ $('todaySales').textContent='KSh '+money(today.reduce((a,s)=>a+netSale(s),0));
  $('transactions').textContent=paidSales.length;
- $('profit').textContent='KSh '+money(paidSales.reduce((a,s)=>a+Number(s.grossProfit||0),0));
+ $('profit').textContent='KSh '+money(paidSales.reduce((a,s)=>a+netProfit(s),0));
  if(!salesReady){
   $('rows').innerHTML='<tr><td colspan="9" class="empty">Connecting to Firebase sales history…</td></tr>';
   $('resultInfo').textContent='Loading sales from Firebase…';return;
@@ -190,7 +192,7 @@ function render(){
     <td><b>${esc(s.id)}</b>${s.orderRef?'<br><small>'+esc(s.orderRef)+'</small>':''}</td>
     <td>${esc(formatDate(s.date))}</td>
     <td><b>${esc(s.customerName||'Walk-in Customer')}</b><br><small>${esc(s.mobile||'')}</small></td>
-    <td>${qty}</td><td><b>KSh ${money(s.total)}</b></td>
+    <td>${qty}</td><td><b>KSh ${money(netSale(s))}</b></td>
     <td>${esc(s.paymentMethod||'—')}${Number(s.change||0)>0?'<br><small>Change: KSh '+money(s.change)+'</small>':''}</td>
     <td>${esc(s.servedBy||'User')}</td>
     <td><span class="badge paid">${esc(s.status||'PAID')}</span></td>
@@ -198,7 +200,7 @@ function render(){
    </tr>`;
   }).join(''):'<tr><td colspan="9" class="empty">No paid sales found matching these filters.</td></tr>';
  }
- const filteredTotal=filtered.reduce((a,s)=>a+Number(s.total||0),0);
+ const filteredTotal=filtered.reduce((a,s)=>a+netSale(s),0);
  $('resultInfo').textContent=`Showing ${filtered.length} of ${paidSales.length} paid sales · Filtered total: KSh ${money(filteredTotal)} · Credit sales remain in Credit & Debts`;
 }
 function show(id){
@@ -207,7 +209,7 @@ function show(id){
   ['Invoice',s.id],['Customer',s.customerName||'Walk-in Customer'],['Date',formatDate(s.date)],['Served By',s.servedBy||'User'],
   ['Customer Type',s.customerType||'—'],['Mobile',s.mobile||'—'],['Customer PIN',s.customerPin||'—'],['Company PIN',s.companyPin||'—'],
   ['Payment',s.paymentMethod||'—'],['Amount Received','KSh '+money(s.received??s.total)],['Change Returned','KSh '+money(s.change||0)],
-  ['Net Collected','KSh '+money(netCollected(s))],['Discount','KSh '+money(s.discount||0)],['Gross Profit','KSh '+money(s.grossProfit||0)],
+  ['Net Collected','KSh '+money(netCollected(s))],['Original Sale','KSh '+money(s.total)],['Refunded','KSh '+money(s.refundedAmount||0)],['Net Sales','KSh '+money(netSale(s))],['Discount','KSh '+money(s.discount||0)],['Profit after Returns','KSh '+money(netProfit(s))],['Return Status',s.refundStatus||'No returns'],
   ['Till',s.tillNo||'—'],['M-Pesa Phone',s.mpesaPhone||'—'],['M-Pesa Code',s.mpesaCode||'—'],['Bank Ref',s.bankRef||'—'],['Order Ref',s.orderRef||'—'],['Sale Note',s.saleNote||'—']
  ];
  $('details').innerHTML=fields.map(x=>`<div class="box"><small>${esc(x[0])}</small><b>${esc(x[1])}</b></div>`).join('');
@@ -222,12 +224,12 @@ function exportCsv(){
  const rows=filteredSales();
  if(!salesReady||salesError)return toast('Sales history is not ready. Refresh and try again.');
  if(!rows.length)return toast('There are no filtered sales to export.');
- const header=['Invoice','Date','Customer','Mobile','Served By','Products','Payment Method','Payment Breakdown','Total KSh','Amount Received KSh','Change KSh','Net Collected KSh','Profit KSh','M-Pesa Code','Bank Reference','Order Reference','Status'];
+ const header=['Invoice','Date','Customer','Mobile','Served By','Products','Payment Method','Payment Breakdown','Original Total KSh','Refunded KSh','Net Sales KSh','Amount Received KSh','Change KSh','Net Collected KSh','Profit after Returns KSh','Return Status','M-Pesa Code','Bank Reference','Order Reference','Status'];
  const lines=[header,...rows.map(s=>[
   s.id,formatDate(s.date),s.customerName||'Walk-in Customer',s.mobile||'',s.servedBy||'User',
   (s.items||[]).map(x=>`${x.name||'Product'} x${x.qty||0}`).join('; '),
   s.paymentMethod||'',Object.entries(s.paymentBreakdown||{}).map(([k,v])=>k+': '+v).join('; '),
-  money(s.total),money(s.received??s.total),money(s.change),money(netCollected(s)),money(s.grossProfit),
+  money(s.total),money(s.refundedAmount),money(netSale(s)),money(s.received??s.total),money(s.change),money(netCollected(s)),money(netProfit(s)),s.refundStatus||'NONE',
   s.mpesaCode||'',s.bankRef||'',s.orderRef||'',s.status||'PAID'
  ])];
  const csv='\uFEFF'+lines.map(row=>row.map(csvCell).join(',')).join('\r\n');

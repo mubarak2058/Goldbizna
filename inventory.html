@@ -81,6 +81,8 @@ let stockMovements=[];
 let unsubscribeInventory=null;
 let unsubscribeSales=null;
 let unsubscribeMovements=null;
+let inventoryReady=false;
+let inventoryLoadTimeout=null;
 
 const money=n=>'KSh '+Number(n||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 function nameOf(p){return p?.name||p?.productName||p?.title||'Unnamed Product'}
@@ -147,37 +149,81 @@ function logInventoryActivity(data){
  return addDoc(collection(db,'stockMovements'),{...(companyId?{companyId}:{}),...data,actor,createdBy:actor,createdAt:serverTimestamp(),movementDate:new Date().toISOString().slice(0,10)});
 }
 
+function showInventoryConnectionHelp(message){
+  const note=$('authNote');
+  note.textContent=message+' ';
+  const retry=document.createElement('button');
+  retry.type='button';
+  retry.className='btn secondary';
+  retry.textContent='Retry Firebase connection';
+  retry.style.marginTop='10px';
+  retry.onclick=()=>startInventoryListener();
+  note.appendChild(retry);
+  note.style.display='block';
+}
+
 function stopInventoryListener(){
+  if(inventoryLoadTimeout){clearTimeout(inventoryLoadTimeout);inventoryLoadTimeout=null;}
   if(unsubscribeInventory){unsubscribeInventory();unsubscribeInventory=null;}
 }
 
 function startInventoryListener(){
   stopInventoryListener();
-  setCloudStatus('Loading Firebase inventory...',true);
+  inventoryReady=false;
+  $('authNote').textContent='';
+  $('authNote').style.display='none';
 
-  unsubscribeInventory=onSnapshot(inventorySource,snap=>{
-    products=snap.docs.map(d=>({id:d.id,...d.data()}));
-    products.sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
-    renderIntelligence();
-    setCloudStatus('☁ Cloud inventory connected',true);
-    $('authNote').style.display='none';
-    render();
-  },err=>{
-    console.error('FIREBASE INVENTORY ERROR:',err);
-    products=[];
-    render();
+  if(!navigator.onLine){
+    setCloudStatus('Device is offline',false);
+    showInventoryConnectionHelp('Connect this device to the internet, then retry. Your saved inventory has not been changed.');
+    return;
+  }
 
-    const code=err?.code||'unknown';
-    let message='Firebase inventory error: '+(err?.message||code);
-
-    if(code==='permission-denied'){
-      message='Firebase denied access to inventory. The live Firestore Rules must allow public read access to the inventory collection for this temporary no-login mode. Deploy the inventory-only rules from firestore.rules.';
+  setCloudStatus('Connecting to Firebase inventory...',true);
+  inventoryLoadTimeout=setTimeout(()=>{
+    if(!inventoryReady){
+      setCloudStatus('Firebase response timed out',false);
+      showInventoryConnectionHelp('Firebase did not respond within 15 seconds. Check the connection and Firestore access, then retry.');
     }
+  },15000);
 
-    setCloudStatus('☁ Firebase access failed',false);
-    $('authNote').textContent=message;
-    $('authNote').style.display='block';
-  });
+  try{
+    unsubscribeInventory=onSnapshot(inventorySource,snap=>{
+      if(inventoryLoadTimeout){clearTimeout(inventoryLoadTimeout);inventoryLoadTimeout=null;}
+      inventoryReady=true;
+      products=snap.docs.map(d=>({id:d.id,...d.data()}));
+      products.sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
+      renderIntelligence();
+      setCloudStatus('☁ Cloud inventory connected',true);
+      $('authNote').textContent='';
+      $('authNote').style.display='none';
+      render();
+    },err=>{
+      if(inventoryLoadTimeout){clearTimeout(inventoryLoadTimeout);inventoryLoadTimeout=null;}
+      console.error('FIREBASE INVENTORY ERROR:',err);
+      inventoryReady=false;
+      products=[];
+      render();
+
+      const code=err?.code||'unknown';
+      let message='Firebase inventory error ('+code+'): '+(err?.message||'Unknown error');
+      if(code==='permission-denied'){
+        message='Firebase denied inventory access. Confirm you are signed in with an authorized account and that the current Firestore rules are published.';
+      }else if(code==='unauthenticated'){
+        message='Your Firebase sign-in has expired. Sign in again, then reopen Inventory.';
+      }else if(code==='unavailable'||code==='deadline-exceeded'){
+        message='Firebase is temporarily unreachable. Check your internet connection, then retry.';
+      }
+
+      setCloudStatus('☁ Firebase access failed',false);
+      showInventoryConnectionHelp(message);
+    });
+  }catch(err){
+    if(inventoryLoadTimeout){clearTimeout(inventoryLoadTimeout);inventoryLoadTimeout=null;}
+    console.error('Could not start Firebase inventory listener:',err);
+    setCloudStatus('☁ Firebase listener could not start',false);
+    showInventoryConnectionHelp('Could not start the Firebase listener: '+(err?.message||String(err)));
+  }
 }
 
 async function addProduct(){
@@ -317,6 +363,16 @@ function startInventoryPageAfterAuth(){
   startInventoryListener();
   startIntelligenceListeners();
 }
+window.addEventListener('online',()=>{
+  if(!inventoryReady)startInventoryListener();
+});
+window.addEventListener('offline',()=>{
+  if(!inventoryReady){
+    if(inventoryLoadTimeout){clearTimeout(inventoryLoadTimeout);inventoryLoadTimeout=null;}
+    setCloudStatus('Device is offline',false);
+    showInventoryConnectionHelp('Internet connection was lost. Reconnect to resume Firebase inventory sync.');
+  }
+});
 if(document.documentElement.classList.contains('mt-auth-ready')){
   startInventoryPageAfterAuth();
 }else{

@@ -216,3 +216,188 @@ input,select,textarea{border:1.5px solid #b9858e!important;color:#171014!importa
  .nav a:hover,.nav a.active{background:#c90024!important;color:#fff!important}
  .login-card{box-shadow:0 14px 36px rgba(100,0,20,.2)!important}
 }
+
+
+/* MABROUK POS — true viewport-fit workstation layout.
+   Only POS presentation is changed; controls, IDs, Firebase and sale logic stay intact. */
+html:has(body .cart), body:has(.cart){
+  height:100%;
+  min-height:0;
+  overflow:hidden!important;
+}
+body:has(.cart){
+  height:100vh;
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden!important;
+}
+body:has(.cart) .top{
+  position:relative!important;
+  top:auto!important;
+  flex:0 0 54px;
+  height:54px!important;
+  min-height:54px!important;
+  padding:4px 12px!important;
+  gap:10px;
+}
+body:has(.cart) #inventoryStatus{
+  flex:0 0 auto;
+  margin:3px 10px 0!important;
+  padding:4px 9px!important;
+  min-height:22px;
+  line-height:1.2;
+}
+body:has(.cart) .page{
+  flex:1 1 auto;
+  min-height:0;
+  width:100%;
+  max-width:none!important;
+  margin:0!important;
+  padding:6px 9px!important;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  overflow:hidden!important;
+}
+body:has(.cart) .summaryStrip{
+  flex:0 0 auto;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:6px;
+  margin:0!important;
+}
+body:has(.cart) .summaryStrip .mini{
+  padding:5px 9px!important;
+  border-radius:8px!important;
+  font-size:11px;
+  line-height:1.15;
+}
+body:has(.cart) .summaryStrip .mini b{font-size:14px;margin-top:2px}
+body:has(.cart) .customers{
+  flex:0 0 auto;
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:5px 8px;
+  margin:0!important;
+  padding:6px 8px!important;
+  border-radius:8px!important;
+}
+body:has(.cart) .customersTitle{font-size:11px;line-height:1.1}
+body:has(.cart) .saleTools{
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  gap:7px;
+}
+body:has(.cart) .field label{font-size:10px;margin:0 0 3px 2px}
+body:has(.cart) .control{height:32px!important;min-height:32px;padding:0 8px;font-size:12px;border-radius:6px!important}
+body:has(.cart) #newCustomerBtn{height:32px!important;padding:0 8px!important}
+body:has(.cart) .work{
+  flex:1 1 auto;
+  min-height:0;
+  grid-template-columns:minmax(0,1fr) 185px!important;
+  gap:7px;
+  overflow:hidden;
+}
+body:has(.cart) .work>div:first-child{
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+body:has(.cart) .cart{
+  flex:1 1 auto;
+  min-height:0!important;
+  height:auto;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  border-radius:8px!important;
+}
+body:has(.cart) .cart .head{
+  flex:0 0 36px;
+  min-height:36px!important;
+  padding:0 9px;
+  font-size:11px;
+}
+body:has(.cart) .cart .body{
+  flex:1 1 auto;
+  min-height:0;
+  overflow:auto!important;
+  overscroll-behavior:contain;
+}
+body:has(.cart) .cart .empty{min-height:100%;padding:12px;font-size:12px}
+body:has(.cart) .cart .row{padding:5px 9px;gap:5px;font-size:12px}
+body:has(.cart) .cart .info{
+  flex:0 0 auto;
+  padding:5px 10px;
+  gap:3px 8px;
+  font-size:11px;
+}
+body:has(.cart) .actions{
+  flex:0 0 auto;
+  min-height:0!important;
+  margin-top:5px;
+  padding:6px!important;
+  gap:5px;
+  border-radius:8px!important;
+}
+body:has(.cart) .actions .act{height:34px;padding:0 9px;font-size:11px}
+body:has(.cart) .actions .totalBox{font-size:11px}
+body:has(.cart) .actions .totalBox strong{font-size:16px}
+body:has(.cart) .side{
+  min-height:0;
+  max-height:none!important;
+  overflow:auto;
+  padding:6px!important;
+  border-radius:8px!important;
+}
+body:has(.cart) .quick{min-height:58px;padding:6px;margin-bottom:5px}
+body:has(.cart) .quick .icon{width:34px;height:34px;font-size:16px}
+body:has(.cart) footer{display:none!important}
+body:has(.cart) .toast{z-index:1200}
+@media(max-width:900px){
+  body:has(.cart) .work{grid-template-columns:minmax(0,1fr)!important}
+  body:has(.cart) .side{display:none!important}
+}
+@media(max-width:640px){
+  body:has(.cart) .top{
+    flex:0 0 48px;height:48px!important;min-height:48px!important;
+    flex-wrap:nowrap!important;padding:3px 7px!important;gap:5px;
+  }
+  body:has(.cart) .brand{display:none!important}
+  body:has(.cart) .menu{font-size:21px;flex:0 0 28px}
+  body:has(.cart) .top .searchWrap{flex:1 1 auto;max-width:none;margin:0}
+  body:has(.cart) .top .search{height:36px;padding-left:9px;font-size:12px}
+  body:has(.cart) .top .plus{top:3px;right:3px;width:30px;height:30px}
+  body:has(.cart) .topBtns{gap:4px}
+  body:has(.cart) .topBtn{width:34px;height:34px;font-size:16px}
+  body:has(.cart) #inventoryStatus{font-size:10px;margin:2px 6px 0!important;padding:3px 6px!important}
+  body:has(.cart) .page{padding:4px 6px!important;gap:4px}
+  body:has(.cart) .summaryStrip{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:3px}
+  body:has(.cart) .summaryStrip .mini{padding:4px 5px!important;font-size:9px;white-space:nowrap}
+  body:has(.cart) .summaryStrip .mini b{font-size:10px;white-space:normal}
+  body:has(.cart) .customers{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:4px 6px;padding:5px!important;
+  }
+  body:has(.cart) .customersTitle{grid-column:1/-1;font-size:10px}
+  body:has(.cart) .saleTools{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px}
+  body:has(.cart) .field label{font-size:9px}
+  body:has(.cart) .control{height:29px!important;min-height:29px;padding:0 6px;font-size:11px}
+  body:has(.cart) #newCustomerBtn{height:29px!important}
+  body:has(.cart) .work{min-height:0;grid-template-columns:minmax(0,1fr)!important}
+  body:has(.cart) .cart .head,body:has(.cart) .cart .row{min-width:520px}
+  body:has(.cart) .cart .head{flex-basis:30px;min-height:30px!important;font-size:10px}
+  body:has(.cart) .cart .row{padding:4px 7px;font-size:10px}
+  body:has(.cart) .cart .info{grid-template-columns:repeat(2,minmax(0,1fr));font-size:10px;padding:4px 7px}
+  body:has(.cart) .actions{padding:4px!important;gap:4px}
+  body:has(.cart) .actions .act{height:30px;flex:1 1 26%;padding:0 5px;font-size:10px}
+  body:has(.cart) .actions .totalBox{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between}
+  body:has(.cart) .actions .totalBox strong{font-size:14px}
+}
+@media(max-height:650px){
+  body:has(.cart) .summaryStrip{display:none}
+  body:has(.cart) .customers{gap:3px 6px;padding:4px!important}
+  body:has(.cart) .control{height:27px!important;min-height:27px}
+  body:has(.cart) #newCustomerBtn{height:27px!important}
+  body:has(.cart) .customersTitle{font-size:9px}
+  body:has(.cart) .actions .act{height:28px}
+}

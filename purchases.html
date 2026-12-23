@@ -4,6 +4,15 @@
 <link rel="stylesheet" href="premium.css?v=2026-11-24-fit22-fit">
 <style>
 *{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#f5f7f6;color:#241f20}.top{height:62px;background:#c90024;color:#fff;display:flex;align-items:center;padding:0 20px;font-weight:900;position:sticky;top:0;z-index:5}.top small{font-weight:400;margin-left:18px}.page{max-width:1250px;margin:auto;padding:24px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}.head h1{font-size:26px}.muted{color:#777;font-size:12px;margin-top:5px}.btn{border:0;border-radius:7px;padding:10px 14px;background:#c90024;color:#fff;font-weight:700;cursor:pointer}.btn.alt{background:#fff;color:#333;border:1px solid #ddd}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.card,.panel{background:#fff;border:1px solid #e6e6e6;border-radius:10px;padding:16px}.card small{color:#777}.card b{display:block;font-size:21px;color:#c90024;margin-top:7px}.layout{display:grid;grid-template-columns:minmax(300px,1.1fr) minmax(280px,.9fr);gap:15px}.panel h2{font-size:17px;margin-bottom:14px}.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-size:12px;font-weight:700;color:#555;margin-bottom:6px}.field input,.field select{width:100%;padding:11px;border:1px solid #d8d8d8;border-radius:7px;background:#fff}.wide{grid-column:1/-1}.hint{font-size:11px;color:#777;margin-top:5px}.preview{background:#fff4f5;border:1px solid #f3cbd2;border-radius:8px;padding:12px;font-size:13px;line-height:1.8;margin:12px 0}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:11px;border-bottom:1px solid #eee;font-size:12px}th{background:#fafafa;color:#666}.status{font-size:12px;margin:12px 0;color:#087a0b}.empty{text-align:center;color:#888;padding:25px}.supplierrow{display:flex;gap:8px}.supplierrow input{flex:1;min-width:0;padding:10px;border:1px solid #ddd;border-radius:7px}@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}@media(max-width:480px){.page{padding:12px}.form{grid-template-columns:1fr}.wide{grid-column:auto}.top{padding:0 12px}.top small{display:none}}
+.purchase-filters{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.purchase-filters>input[type=search]{flex:1;min-width:220px;padding:10px;border:1px solid #ddd;border-radius:7px}
+.purchase-filters label{display:flex;gap:6px;align-items:center;font-size:11px;color:#555}
+.purchase-filters input[type=date]{padding:8px;border:1px solid #ddd;border-radius:7px}
+.btn{background:#16833b!important;color:#fff!important}
+.btn.alt{background:#fff!important;color:#222!important;border:1px solid #ccc!important}
+.card b{color:#16833b!important}.top{background:#171717!important}
+.preview{background:#f5f5f5;border-color:#ddd}
+@media(max-width:600px){.purchase-filters>input[type=search]{min-width:100%}.purchase-filters label{flex:1}.purchase-filters input[type=date]{min-width:0;width:100%}}
 </style><script type="module" src="./auth.js"></script></head>
 <body><header class="top">MABROUK TRADER'S <small>Purchase & Supplier Management</small></header>
 <main class="page">
@@ -41,6 +50,13 @@
 </section>
 </div>
 <section class="panel" style="margin-top:16px"><div class="head"><div><h2 style="margin:0">Purchase history</h2><p class="muted">Each record keeps its original batch quantity and buying price.</p></div><button class="btn alt" id="exportPurchases">Export CSV</button></div>
+<div class="purchase-filters">
+<input id="purchaseSearch" type="search" placeholder="Search product, supplier, invoice or batch…">
+<label>From <input id="purchaseFrom" type="date"></label>
+<label>To <input id="purchaseTo" type="date"></label>
+<button class="btn alt" id="clearPurchaseFilters" type="button">Clear filters</button>
+</div>
+<div id="purchaseFilterSummary" class="hint" style="padding:0 2px 10px">Showing all purchase records.</div>
 <div class="tablewrap"><table><thead><tr><th>Date</th><th>Product</th><th>Supplier</th><th>Qty</th><th>Unit cost</th><th>Total</th><th>Reference</th><th>Batch</th></tr></thead><tbody id="purchaseRows"><tr><td colspan="8" class="empty">Loading purchases…</td></tr></tbody></table></div></section>
 </main>
 <script type="module">
@@ -58,13 +74,104 @@ const costOf=p=>Number(p.costPrice??p.cost??p.buyingPrice??p.purchasePrice??0);
 const setStatus=(msg,ok=true)=>{$('status').textContent=msg;$('status').style.color=ok?'#087a0b':'#b42323'};
 function renderProducts(){const current=$('product').value;$('product').innerHTML='<option value="">Choose a product</option>'+products.map(p=>'<option value="'+esc(p.id)+'">'+esc(nameOf(p))+' — Stock '+stockOf(p)+' — Cost '+money(costOf(p))+'</option>').join('');if(products.some(p=>p.id===current))$('product').value=current;updatePreview()}
 function renderSuppliers(){const current=$('supplier').value;$('supplier').innerHTML='<option value="">Walk-in / Other</option>'+suppliers.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('');if(suppliers.some(s=>s.id===current))$('supplier').value=current;$('supplierCount').textContent=suppliers.length}
-function updatePreview(){const p=products.find(x=>x.id===$('product').value),q=Number($('qty').value),c=Number($('unitCost').value);if(!p||!q||q<=0||!Number.isFinite(c)||c<0){$('preview').textContent='Enter quantity and buying price to see purchase total and updated average cost.';return}const old=stockOf(p),oldCost=costOf(p),newAvg=((old*oldCost)+(q*c))/(old+q),sellingRaw=$('sellingPrice').value,selling=sellingRaw===''?null:Number(sellingRaw),warning=selling!==null&&Number.isFinite(selling)&&selling<newAvg?' <br><b style="color:#b42323">Price warning: selling price is below the new average cost by '+money(newAvg-selling)+' per unit.</b>':'';$('preview').innerHTML='Purchase total: <b>'+money(q*c)+'</b><br>Stock after purchase: <b>'+ (old+q)+'</b> units<br>Weighted-average buying cost: <b>'+money(newAvg)+'</b> per unit<br>Previous average cost: '+money(oldCost)+warning}
+function updatePreview(){
+ const p=products.find(x=>x.id===$('product').value),q=Number($('qty').value),c=Number($('unitCost').value);
+ if(!p||!Number.isFinite(q)||q<=0||!Number.isFinite(c)||c<0){$('preview').textContent='Choose a product and enter a valid quantity and buying price to calculate this purchase.';return}
+ const old=stockOf(p),oldCost=costOf(p),nextQty=old+q,total=q*c,newAvg=nextQty>0?((old*oldCost)+(q*c))/nextQty:c;
+ if(!Number.isFinite(total)||!Number.isFinite(newAvg)){ $('preview').textContent='These values are too large to calculate safely. Check quantity and price.';return; }
+ const sellingRaw=$('sellingPrice').value,selling=sellingRaw===''?Number(p.price??p.sellingPrice??0):Number(sellingRaw);
+ const profit=selling-newAvg,margin=selling>0?(profit/selling)*100:0;
+ const warning=selling>0&&selling<newAvg?' <br><b style="color:#b42323">Loss warning: selling price is '+money(newAvg-selling)+' below average cost per unit.</b>':'';
+ $('preview').innerHTML='Purchase total: <b>'+money(total)+'</b><br>Stock after purchase: <b>'+nextQty+'</b> units<br>New weighted-average cost: <b>'+money(newAvg)+'</b> per unit<br>Estimated gross profit per unit: <b>'+money(profit)+'</b> ('+margin.toFixed(2)+'% margin)'+warning;
+}
 ['product','qty','unitCost','sellingPrice'].forEach(id=>$(id).addEventListener('input',updatePreview));
 {const d=new Date();$('purchaseDate').value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
-function renderPurchases(){const sorted=[...purchases].sort((a,b)=>String(b.purchaseDate||'').localeCompare(String(a.purchaseDate||'')));$('purchaseCount').textContent=sorted.length;$('purchaseSpend').textContent=money(sorted.reduce((n,p)=>n+Number(p.totalCost||0),0));$('unitsBought').textContent=sorted.reduce((n,p)=>n+Number(p.quantity||0),0);$('purchaseRows').innerHTML=sorted.length?sorted.map(p=>'<tr><td>'+esc(p.purchaseDate||'')+'</td><td>'+esc(p.productName||'')+'</td><td>'+esc(p.supplierName||'Other')+'</td><td>'+Number(p.quantity||0)+'</td><td>'+money(p.unitCost)+'</td><td><b>'+money(p.totalCost)+'</b></td><td>'+esc(p.reference||'—')+'</td><td>'+esc(p.batchNo||'')+'</td></tr>').join(''):'<tr><td colspan="8" class="empty">No purchase records yet.</td></tr>'}
-$('saveSupplier').addEventListener('click',async()=>{const name=$('supplierName').value.trim();if(!name)return alert('Enter supplier name.');try{const data={name,phone:$('supplierPhone').value.trim(),email:$('supplierEmail').value.trim(),location:$('supplierLocation').value.trim(),createdAt:serverTimestamp(),...(companyId?{companyId}:{})};const ref=await addDoc(col('suppliers'),data);suppliers.push({id:ref.id,...data});renderSuppliers();$('supplier').value=ref.id;['supplierName','supplierPhone','supplierEmail','supplierLocation'].forEach(id=>$(id).value='');setStatus('Supplier saved.')}catch(e){console.error(e);setStatus('Supplier save failed: '+(e.message||e.code),false);alert('Could not save supplier. Check Firestore permissions. '+(e.message||e.code||''))}});
-$('savePurchase').addEventListener('click',async()=>{const p=products.find(x=>x.id===$('product').value),qty=Number($('qty').value),unitCost=Number($('unitCost').value),sellingRaw=$('sellingPrice').value,sellingPrice=sellingRaw===''?null:Number(sellingRaw),supplier=suppliers.find(x=>x.id===$('supplier').value),purchaseDate=$('purchaseDate').value,reference=$('reference').value.trim(),notes=$('notes').value.trim();if(!p)return alert('Choose a product.');if(!Number.isFinite(qty)||qty<=0)return alert('Enter a valid quantity.');if(!Number.isFinite(unitCost)||unitCost<0)return alert('Enter a valid buying price.');if(sellingPrice!==null&&(!Number.isFinite(sellingPrice)||sellingPrice<0))return alert('Enter a valid selling price.');if(!purchaseDate)return alert('Choose purchase date.');const totalCost=qty*unitCost,oldQty=stockOf(p),oldCost=costOf(p),projectedAverage=((oldQty*oldCost)+(qty*unitCost))/(oldQty+qty),lossWarning=sellingPrice!==null&&sellingPrice<projectedAverage?'\n\nPRICE WARNING: Selling price '+money(sellingPrice)+' is below the new weighted-average cost '+money(projectedAverage)+'. This could create a loss of '+money(projectedAverage-sellingPrice)+' per unit.':'';if(!confirm('Record '+qty+' units of '+nameOf(p)+' at '+money(unitCost)+' each? Total '+money(totalCost)+'.\nNew weighted-average cost: '+money(projectedAverage)+lossWarning+'\n\nStock will increase automatically.'))return;const btn=$('savePurchase');btn.disabled=true;btn.textContent='Saving purchase…';try{const batchNo='BATCH-'+Date.now().toString(36).toUpperCase();const purchaseRef=doc(col('purchases'));const productRef=doc(db,'inventory',p.id);await runTransaction(db,async tx=>{const snap=await tx.get(productRef);if(!snap.exists())throw new Error('Product no longer exists. Refresh and try again.');const data=snap.data();if(companyId&&data.companyId!==companyId)throw new Error('This product belongs to another company. Purchase blocked.');const oldQty=stockOf(data),oldCost=costOf(data),nextQty=oldQty+qty,nextAvg=nextQty>0?((oldQty*oldCost)+(qty*unitCost))/nextQty:unitCost;const purchase={...(companyId?{companyId}:{}),productId:p.id,productName:nameOf(data),supplierId:supplier?.id||'',supplierName:supplier?.name||'Walk-in / Other',quantity:qty,unitCost,totalCost,purchaseDate,reference,notes,batchNo,createdAt:serverTimestamp(),createdBy:localStorage.getItem('goldbizna_username')||'User'};tx.update(productRef,{stock:nextQty,costPrice:nextAvg,...(sellingPrice!==null?{price:sellingPrice}:{}),updatedAt:serverTimestamp(),lastPurchaseAt:serverTimestamp(),lastPurchaseCost:unitCost});tx.set(purchaseRef,purchase);const movementRef=doc(col('stockMovements'));tx.set(movementRef,{...(companyId?{companyId}:{}),type:'PURCHASE',productId:p.id,productName:nameOf(data),quantity:qty,unitCost,totalCost,batchNo,purchaseId:purchaseRef.id,createdAt:serverTimestamp(),movementDate:purchaseDate,notes});});$('qty').value='';$('unitCost').value='';$('sellingPrice').value='';$('reference').value='';$('notes').value='';updatePreview();setStatus('Purchase saved. Stock and weighted-average buying cost updated.')}catch(e){console.error(e);setStatus('Purchase failed: '+(e.message||e.code),false);alert('Purchase was not saved. '+(e.message||e.code||'Unknown error'))}finally{btn.disabled=false;btn.textContent='Save purchase & update stock'}});
-$('exportPurchases').addEventListener('click',()=>{const rows=[['Date','Product','Supplier','Quantity','Unit cost','Total cost','Reference','Batch'],...purchases.map(p=>[p.purchaseDate,p.productName,p.supplierName,p.quantity,p.unitCost,p.totalCost,p.reference,p.batchNo])];const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=u;a.download='MABROUK-purchases-'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(u)});
+function renderPurchases(){
+ const sorted=[...purchases].sort((a,b)=>String(b.purchaseDate||'').localeCompare(String(a.purchaseDate||''))||Number(b.createdAt?.seconds||0)-Number(a.createdAt?.seconds||0));
+ $('purchaseCount').textContent=sorted.length;
+ $('purchaseSpend').textContent=money(sorted.reduce((n,p)=>n+Number(p.totalCost||0),0));
+ $('unitsBought').textContent=sorted.reduce((n,p)=>n+Number(p.quantity||0),0);
+ const q=$('purchaseSearch').value.trim().toLowerCase(),from=$('purchaseFrom').value,to=$('purchaseTo').value;
+ const filtered=sorted.filter(p=>{
+  const text=[p.productName,p.supplierName,p.reference,p.batchNo,p.productId].join(' ').toLowerCase();
+  return (!q||text.includes(q))&&(!from||String(p.purchaseDate||'')>=from)&&(!to||String(p.purchaseDate||'')<=to);
+ });
+ $('purchaseFilterSummary').textContent='Showing '+filtered.length+' of '+sorted.length+' purchase records.';
+ $('purchaseRows').innerHTML=filtered.length?filtered.map(p=>'<tr><td>'+esc(p.purchaseDate||'')+'</td><td>'+esc(p.productName||'')+'</td><td>'+esc(p.supplierName||'Other')+'</td><td>'+Number(p.quantity||0).toLocaleString()+'</td><td>'+money(p.unitCost)+'</td><td><b>'+money(p.totalCost)+'</b></td><td>'+esc(p.reference||'—')+'</td><td>'+esc(p.batchNo||'')+'</td></tr>').join(''):'<tr><td colspan="8" class="empty">'+(sorted.length?'No purchases match these filters.':'No purchase records yet.')+'</td></tr>';
+}
+$('saveSupplier').addEventListener('click',async()=>{
+ const name=$('supplierName').value.trim(),phone=$('supplierPhone').value.trim(),email=$('supplierEmail').value.trim(),location=$('supplierLocation').value.trim();
+ if(!name)return alert('Enter supplier name.');
+ if(suppliers.some(s=>String(s.name||'').trim().toLowerCase()===name.toLowerCase())&&!confirm('A supplier with this name already exists. Save another supplier anyway?'))return;
+ if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return alert('Enter a valid supplier email address.');
+ const btn=$('saveSupplier');if(btn.disabled)return;btn.disabled=true;btn.textContent='Saving supplier…';
+ try{
+  const data={name,phone,email,location,createdAt:serverTimestamp(),...(companyId?{companyId}:{})};
+  const ref=await addDoc(col('suppliers'),data);
+  $('supplier').value=ref.id;
+  ['supplierName','supplierPhone','supplierEmail','supplierLocation'].forEach(id=>$(id).value='');
+  setStatus('Supplier saved successfully.');
+ }catch(e){console.error(e);setStatus('Supplier save failed: '+(e.message||e.code),false);alert('Could not save supplier. '+(e.message||e.code||''))}
+ finally{btn.disabled=false;btn.textContent='Save supplier'}
+});
+$('savePurchase').addEventListener('click',async()=>{
+ const p=products.find(x=>x.id===$('product').value),qty=Number($('qty').value),unitCost=Number($('unitCost').value);
+ const sellingRaw=$('sellingPrice').value,sellingPrice=sellingRaw===''?null:Number(sellingRaw);
+ const supplier=suppliers.find(x=>x.id===$('supplier').value),purchaseDate=$('purchaseDate').value;
+ const reference=$('reference').value.trim(),notes=$('notes').value.trim();
+ if(!p)return alert('Choose a product.');
+ if(!Number.isFinite(qty)||qty<=0)return alert('Enter a valid quantity greater than zero.');
+ if(!Number.isFinite(unitCost)||unitCost<0)return alert('Enter a valid buying price (zero is allowed for free stock).');
+ if(sellingPrice!==null&&(!Number.isFinite(sellingPrice)||sellingPrice<0))return alert('Enter a valid selling price.');
+ if(!purchaseDate||!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate)||!Number.isFinite(new Date(purchaseDate+'T00:00:00').getTime()))return alert('Choose a valid purchase date.');
+ const totalCost=qty*unitCost;if(!Number.isFinite(totalCost))return alert('The purchase total is too large. Check quantity and unit cost.');
+ const oldQty=stockOf(p),oldCost=costOf(p);
+ if(!Number.isFinite(oldQty)||oldQty<0||!Number.isFinite(oldCost)||oldCost<0)return alert('This product has invalid current stock or buying cost. Correct its inventory record before purchasing.');
+ const projectedQty=oldQty+qty,projectedAverage=((oldQty*oldCost)+totalCost)/projectedQty;
+ if(!Number.isFinite(projectedQty)||!Number.isFinite(projectedAverage))return alert('The new stock or average cost cannot be calculated safely.');
+ const duplicate=reference&&purchases.some(x=>String(x.reference||'').trim().toLowerCase()===reference.toLowerCase()&&(!supplier||x.supplierId===supplier.id));
+ if(duplicate&&!confirm('A purchase with this invoice/reference already exists for this supplier. It may be a repeat entry. Do you still want to record another purchase?'))return;
+ const today=new Date();today.setHours(0,0,0,0);const chosen=new Date(purchaseDate+'T00:00:00');
+ const futureWarning=chosen>today?'\n\nWARNING: The purchase date is in the future. Stock will still be added immediately.':'';
+ const lossWarning=sellingPrice!==null&&sellingPrice<projectedAverage?'\n\nPRICE WARNING: Selling price '+money(sellingPrice)+' is below the new weighted-average cost '+money(projectedAverage)+' per unit.':'';
+ if(!confirm('Record '+qty+' units of '+nameOf(p)+' at '+money(unitCost)+' each?\nPurchase total: '+money(totalCost)+'\nExpected stock: '+projectedQty+' units\nExpected average cost: '+money(projectedAverage)+' per unit.'+lossWarning+futureWarning+'\n\nThis adds stock and saves an immutable purchase record.'))return;
+ const btn=$('savePurchase');if(btn.disabled)return;btn.disabled=true;btn.textContent='Saving purchase…';
+ try{
+  const purchaseRef=doc(col('purchases')),productRef=doc(db,'inventory',p.id);
+  const supplierRef=supplier?doc(db,'suppliers',supplier.id):null;
+  await runTransaction(db,async tx=>{
+   const snap=await tx.get(productRef);
+   if(!snap.exists())throw new Error('Product no longer exists. Refresh and try again.');
+   let supplierData=null;
+   if(supplierRef){const supplierSnap=await tx.get(supplierRef);if(!supplierSnap.exists())throw new Error('Selected supplier no longer exists. Refresh and try again.');supplierData=supplierSnap.data();if(companyId&&supplierData.companyId!==companyId)throw new Error('This supplier belongs to another company. Purchase blocked.');}
+   const data=snap.data();
+   if(companyId&&data.companyId!==companyId)throw new Error('This product belongs to another company. Purchase blocked.');
+   const currentQty=stockOf(data),currentCost=costOf(data);
+   if(!Number.isFinite(currentQty)||currentQty<0||!Number.isFinite(currentCost)||currentCost<0)throw new Error('Product stock or average cost is invalid. No changes were made.');
+   const nextQty=currentQty+qty,nextAvg=((currentQty*currentCost)+totalCost)/nextQty;
+   if(!Number.isFinite(nextQty)||!Number.isFinite(nextAvg))throw new Error('Updated stock or average cost is outside the supported range.');
+   const batchNo='BATCH-'+purchaseRef.id.toUpperCase();
+   const purchase={...(companyId?{companyId}:{}),productId:p.id,productName:nameOf(data),supplierId:supplier?.id||'',supplierName:supplierData?.name||'Walk-in / Other',quantity:qty,unitCost,totalCost,purchaseDate,reference,notes,batchNo,createdAt:serverTimestamp(),createdBy:localStorage.getItem('goldbizna_username')||'User'};
+   tx.update(productRef,{stock:nextQty,costPrice:nextAvg,...(sellingPrice!==null?{price:sellingPrice}:{}),updatedAt:serverTimestamp(),lastPurchaseAt:serverTimestamp(),lastPurchaseCost:unitCost});
+   tx.set(purchaseRef,purchase);
+   const movementRef=doc(col('stockMovements'));
+   tx.set(movementRef,{...(companyId?{companyId}:{}),type:'PURCHASE',productId:p.id,productName:nameOf(data),quantity:qty,unitCost,totalCost,batchNo,purchaseId:purchaseRef.id,createdAt:serverTimestamp(),movementDate:purchaseDate,notes});
+  });
+  $('qty').value='';$('unitCost').value='';$('sellingPrice').value='';$('reference').value='';$('notes').value='';
+  updatePreview();setStatus('Purchase saved. Stock, weighted-average cost and stock movement were updated together.');
+ }catch(e){console.error(e);setStatus('Purchase failed: '+(e.message||e.code),false);alert('Purchase was not saved. '+(e.message||e.code||'Unknown error'))}
+ finally{btn.disabled=false;btn.textContent='Save purchase & update stock'}
+});
+$('exportPurchases').addEventListener('click',()=>{
+ const rows=[['Date','Product','Supplier','Quantity','Unit cost','Total cost','Reference','Batch'],...purchases.map(p=>[p.purchaseDate,p.productName,p.supplierName,p.quantity,p.unitCost,p.totalCost,p.reference,p.batchNo])];
+ const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const a=document.createElement('a'),u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ const d=new Date(),localDate=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+ a.href=u;a.download='MABROUK-purchases-'+localDate+'.csv';a.click();URL.revokeObjectURL(u);
+});
+['purchaseSearch','purchaseFrom','purchaseTo'].forEach(id=>$(id).addEventListener('input',renderPurchases));
+$('clearPurchaseFilters').addEventListener('click',()=>{['purchaseSearch','purchaseFrom','purchaseTo'].forEach(id=>$(id).value='');renderPurchases()});
+
 onSnapshot(scoped('inventory'),snap=>{products=snap.docs.map(d=>({id:d.id,...d.data()}));renderProducts();setStatus('Firebase inventory connected')},e=>setStatus('Inventory read failed: '+(e.message||e.code),false));
 onSnapshot(scoped('suppliers'),snap=>{suppliers=snap.docs.map(d=>({id:d.id,...d.data()}));renderSuppliers()},e=>setStatus('Supplier access failed: '+(e.message||e.code),false));
 onSnapshot(scoped('purchases'),snap=>{purchases=snap.docs.map(d=>({id:d.id,...d.data()}));renderPurchases()},e=>setStatus('Purchase history access failed: '+(e.message||e.code),false));

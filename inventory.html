@@ -313,8 +313,16 @@ function focusName(){
 $('userName').textContent=localStorage.getItem('goldbizna_username')||'User';
 $('userRole').textContent='Inventory access';
 $('authNote').style.display='none';
-startInventoryListener();
-startIntelligenceListeners();
+function startInventoryPageAfterAuth(){
+  startInventoryListener();
+  startIntelligenceListeners();
+}
+if(document.documentElement.classList.contains('mt-auth-ready')){
+  startInventoryPageAfterAuth();
+}else{
+  $('cloudStatus').textContent='Waiting for secure Firebase sign-in…';
+  document.addEventListener('mabrouk-auth-ready',startInventoryPageAfterAuth,{once:true});
+}
 
 window.exportInventory=exportInventory;
 window.calculateSuggestedPrice=calculateSuggestedPrice;

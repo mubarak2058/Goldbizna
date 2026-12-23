@@ -129,6 +129,17 @@ onAuthStateChanged(auth, user => {
   }
 
   if (isLogin) {
+    let freshSignIn = false;
+    try {
+      freshSignIn = sessionStorage.getItem("mt_signin_in_progress_v1") === "1";
+      if (freshSignIn) sessionStorage.removeItem("mt_signin_in_progress_v1");
+    } catch (_) {}
+    if (freshSignIn) {
+      const now = Date.now();
+      writeActivity(user.uid, now);
+      location.replace("./index.html");
+      return;
+    }
     const saved = readActivity(user.uid);
     const last = saved || Date.now();
     if (Date.now() - last >= IDLE_LIMIT_MS) {

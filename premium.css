@@ -401,3 +401,94 @@ body:has(.cart) .toast{z-index:1200}
   body:has(.cart) .customersTitle{font-size:9px}
   body:has(.cart) .actions .act{height:28px}
 }
+
+
+/* MABROUK TRADER'S — neutral black/white UI with green payment actions
+   and red reserved for destructive/high-risk actions. Presentation only. */
+:root{
+  color-scheme:light;
+  --mt-green:#16833b;
+  --mt-green-dark:#10652e;
+  --mt-green-soft:#eaf7ee;
+  --mt-danger:#c62828;
+  --mt-danger-dark:#981b1b;
+  --mt-ink:#171717;
+  --mt-paper:#fff;
+  --mt-line:#dedede;
+}
+html,body{background:#fff!important;color:#171717!important}
+.topbar,.top,header{
+  background:#171717!important;color:#fff!important;
+  box-shadow:0 3px 14px #0002!important;border-color:#171717!important
+}
+.brand,.brand span,.topbar .brand span{color:#fff!important}
+.sidebar{background:#fff!important;border-color:#e2e2e2!important}
+.nav a{color:#171717!important}
+.nav a:hover,.nav a.active{background:#171717!important;color:#fff!important}
+.main,.page,.content{background:#fff!important;color:#171717!important}
+.card,.panel,.mini,.stat,.customers,.cart,.actions,.side,.form-box,.table-box{
+  background:#fff!important;border-color:#dedede!important;color:#171717!important;
+  box-shadow:0 3px 12px #0000000a!important
+}
+h1,h2,h3,.card-title,.card-value,.value,.stat b,.customersTitle,.mini b{
+  color:#171717!important
+}
+.field label,.sub,.subtitle,.page-head p{color:#555!important}
+input,select,textarea,.control{
+  background:#fff!important;color:#171717!important;border-color:#cfcfcf!important
+}
+input:focus,select:focus,textarea:focus,.control:focus{
+  border-color:var(--mt-green)!important;box-shadow:0 0 0 3px #16833b20!important
+}
+/* Ordinary controls stay neutral. */
+button,.btn,.primary,.secondary,.gray,.act,.payopt{
+  background:#fff!important;color:#171717!important;border:1px solid #bdbdbd!important;
+  box-shadow:none!important
+}
+button:hover,.btn:hover{filter:brightness(.96)}
+/* Payment and safe commit/confirmation actions are green. */
+#paymentBtn,.payopt,.final,.printBtn,.save-btn,.login-btn,
+button.green,.btn.green,.act.green,.green,
+button[type="submit"],#newCustomerBtn,
+[data-action="save"],[data-action="confirm"],[data-action="complete"],
+[data-action="payment"],[data-action="pay"]{
+  background:var(--mt-green)!important;color:#fff!important;
+  border:1px solid var(--mt-green)!important;
+  box-shadow:0 3px 9px #16833b25!important
+}
+#paymentBtn:hover,.payopt:hover,.final:hover,.printBtn:hover,
+.save-btn:hover,button.green:hover,.act.green:hover,.green:hover,
+button[type="submit"]:hover{
+  background:var(--mt-green-dark)!important;border-color:var(--mt-green-dark)!important;color:#fff!important
+}
+.payopt[aria-pressed="true"],.payopt.active,.payopt.selected{
+  background:var(--mt-green-dark)!important;color:#fff!important;border-color:var(--mt-green-dark)!important
+}
+/* Red is reserved for actions that can remove, reverse or reset records. */
+.danger,.delete,.del,.logout,.logout-btn,.btn-danger,.red,
+button.danger,button.delete,button.del,button.btn-danger,button.red,
+#clearCartBtn,#clearAllBtn,#deleteBtn,#deleteSaleBtn,#voidBtn,#refundBtn,
+#resetBtn,#removeBtn,[data-action="delete"],[data-action="remove"],
+[data-action="void"],[data-action="refund"],[data-action="reset"]{
+  background:var(--mt-danger)!important;color:#fff!important;
+  border:1px solid var(--mt-danger)!important
+}
+.danger:hover,.delete:hover,.del:hover,.btn-danger:hover,.red:hover,
+button.danger:hover,button.delete:hover,button.red:hover,
+#clearCartBtn:hover,#clearAllBtn:hover,#deleteBtn:hover,#voidBtn:hover,
+#refundBtn:hover,#resetBtn:hover{
+  background:var(--mt-danger-dark)!important;border-color:var(--mt-danger-dark)!important
+}
+.badge-success,.status-success,.in-stock{
+  background:var(--mt-green-soft)!important;color:var(--mt-green-dark)!important
+}
+.badge-danger,.status-danger,.out-of-stock{
+  background:#fdecec!important;color:var(--mt-danger-dark)!important
+}
+.notice,.footer-card{background:#f5f5f5!important;color:#333!important;border-color:#ddd!important}
+th{background:#f2f2f2!important;color:#222!important}
+tr:hover td{background:#f8f8f8!important}
+.icon{background:var(--mt-green-soft)!important;color:var(--mt-green-dark)!important}
+@media(max-width:640px){
+  .nav a:hover,.nav a.active{background:#171717!important;color:#fff!important}
+}

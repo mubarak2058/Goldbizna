@@ -294,7 +294,7 @@ async function editProduct(id){
       if(!Number.isFinite(nextStock)||nextStock<0)throw new Error('This adjustment would make stock negative. Refresh inventory and try again.');
       tx.update(productRef,{costPrice:c,price:sp,stock:nextStock,low:lo,updatedAt:serverTimestamp()});
       if(delta!==0){
-        tx.set(movementRef,{...(companyId?{companyId}:latest.companyId?{companyId:latest.companyId}:{}),type:'MANUAL_STOCK_ADJUSTMENT',productId:id,productName:nameOf(latest),quantity:delta,quantityBefore:latestStock,quantityAfter:nextStock,detail:changes.join('; '),actor,createdBy:actor,createdAt:serverTimestamp(),movementDate:new Date().toISOString().slice(0,10)});
+        tx.set(movementRef,{...(companyId?{companyId}:latest.companyId?{companyId:latest.companyId}:{}),type:'MANUAL_STOCK_ADJUSTMENT',productId:id,productName:nameOf(latest),quantity:delta,quantityBefore:latestStock,quantityAfter:nextStock,detail:changes.join('; '),actor,createdBy:actor,createdAt:serverTimestamp(),movementDate:(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')})()});
       }
     });
   }catch(e){

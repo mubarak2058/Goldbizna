@@ -195,7 +195,7 @@ function render(){
     <td>${qty}</td><td><b>KSh ${money(netSale(s))}</b></td>
     <td>${esc(s.paymentMethod||'—')}${Number(s.change||0)>0?'<br><small>Change: KSh '+money(s.change)+'</small>':''}</td>
     <td>${esc(s.servedBy||'User')}</td>
-    <td><span class="badge paid">${esc(s.status||'PAID')}</span></td>
+    <td><span class="badge paid">${esc(s.refundStatus==='REFUNDED'?'REFUNDED':s.refundStatus==='PARTIALLY_REFUNDED'?'PARTIAL REFUND':s.status||'PAID')}</span></td>
     <td><button class="action green" data-view="${esc(s.id)}">View</button></td>
    </tr>`;
   }).join(''):'<tr><td colspan="9" class="empty">No paid sales found matching these filters.</td></tr>';

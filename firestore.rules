@@ -89,7 +89,8 @@ service cloud.firestore {
     }
 
     match /sales/{saleId} {
-      allow read, create, update, delete: if signedIn();
+      allow read, create, update: if signedIn();
+      allow delete: if false; // Sales are retained; correct them with audited returns, not deletion.
     }
 
     match /expenses/{expenseId} {
@@ -104,6 +105,11 @@ service cloud.firestore {
     }
     match /debtPayments/{paymentId} {
       allow read, create, update, delete: if signedIn();
+    }
+
+    match /refunds/{refundId} {
+      allow read, create: if signedIn();
+      allow update, delete: if false; // Refund audit records are append-only.
     }
     match /savings/{recordId} {
       allow read, create, update, delete: if signedIn();

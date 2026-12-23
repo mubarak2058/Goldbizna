@@ -18,7 +18,7 @@
 <header class="top"><div class="brand">MABROUK TRADER'S</div><div class="spacer"></div><a href="sales.html">Sales History</a><a href="pos.html">POS</a><a href="debts.html">Credit & Debts</a></header>
 <main class="page">
 <h1>Returns & Refunds</h1>
-<p class="sub">Record customer returns against the original paid invoice. Every return is saved in Firebase with an audit trail.</p>
+<p class="sub">Record paid-sale refunds and manager-approved credit returns. Every action is saved to Firebase with an audit trail.</p>
 <section class="cards">
 <div class="card"><div class="label">Refunds Recorded</div><div class="value" id="refundCount">0</div></div>
 <div class="card"><div class="label">Refund Value</div><div class="value" id="refundValue">KSh 0.00</div></div>
@@ -26,11 +26,23 @@
 </section>
 
 <section class="panel noPrint">
-<div class="head">1. Find the original sale</div>
+<div class="head">1. Find the original invoice</div>
 <div class="body">
 <input class="search" id="saleSearch" placeholder="Search invoice number, customer name or phone...">
-<div class="results" id="saleResults"><div class="empty">Search for a paid invoice to begin.</div></div>
+<div class="results" id="saleResults"><div class="empty">Search for an invoice to begin.</div></div>
 <div class="status" id="cloudStatus">Connecting to Firebase…</div>
+</div>
+</section>
+
+<section class="panel noPrint">
+<div class="head">Credit return requests awaiting manager approval</div>
+<div class="body">
+<p class="muted">Staff can submit a request. Only an active company manager, company administrator or platform owner can approve and apply it.</p>
+<div class="history" style="margin-top:10px"><table>
+<thead><tr><th>Request</th><th>Invoice</th><th>Customer</th><th>Items</th><th>Value</th><th>Requested by</th><th>Action</th></tr></thead>
+<tbody id="creditRequestRows"><tr><td colspan="7" class="empty">Loading credit return requests…</td></tr></tbody>
+</table></div>
+<div class="status" id="approvalStatus"></div>
 </div>
 </section>
 
@@ -45,12 +57,12 @@
 <div class="totals"><span>Refund amount</span><strong id="refundPreview">KSh 0.00</strong></div>
 <div class="grid" style="margin-top:14px">
 <div class="field"><label for="reason">Return reason</label><select id="reason"><option value="CUSTOMER_REQUEST">Customer changed mind</option><option value="WRONG_ITEM">Wrong item supplied</option><option value="DAMAGED">Damaged item</option><option value="DEFECTIVE">Defective item</option><option value="OTHER">Other</option></select></div>
-<div class="field"><label for="method">Refund paid by</label><select id="method"><option>Cash</option><option>M-Pesa</option><option>Bank</option></select></div>
-<div class="field"><label for="reference">Payment reference (M-Pesa / bank)</label><input id="reference" placeholder="Transaction or bank reference"></div>
+<div class="field"><label id="methodLabel" for="method">Refund paid by</label><select id="method"><option>Cash</option><option>M-Pesa</option><option>Bank</option></select></div>
+<div class="field"><label id="referenceLabel" for="reference">Payment reference (M-Pesa / bank)</label><input id="reference" placeholder="Transaction or bank reference"></div>
 <div class="field"><label for="notes">Additional notes</label><textarea id="notes" placeholder="Optional details about the returned items"></textarea></div>
 </div>
 <label class="check"><input type="checkbox" id="restock" checked> Returned items are in good condition and should be added back to stock</label>
-<div class="notice">The refund amount is calculated from the original selling price, including the original discount. Stock is increased only when Restock is selected. Cash, M-Pesa or bank payouts are recorded here; this page does not initiate an actual M-Pesa or bank transfer. Credit invoices are handled separately in Credit & Debts.</div>
+<div class="notice" id="returnNotice">The refund amount is calculated from the original selling price, including the original discount. Stock is increased only when Restock is selected. Cash, M-Pesa or bank payouts are recorded here; this page does not initiate an actual M-Pesa or bank transfer.</div>
 <div class="actions">
 <button class="btn danger" id="processReturn">Confirm & Record Refund</button>
 <button class="btn secondary" id="cancelReturn">Cancel</button>
@@ -80,8 +92,8 @@ const scoped=name=>{const ref=collection(db,name);return companyId?query(ref,whe
 const $=id=>document.getElementById(id);
 const money=n=>Number(n||0).toFixed(2);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
-let sales=[],refunds=[],selectedSaleId='',salesReady=false,refundsReady=false,saveBusy=false;
-function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.mtToast);window.mtToast=setTimeout(()=>$('toast').style.display='none',2600)}
+let sales=[],refunds=[],creditRequests=[],selectedSaleId='',salesReady=false,refundsReady=false,requestsReady=false,saveBusy=false;
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.mtToast);window.mtToast=setTimeout(()=>$('toast').style.display='none',3000)}
 function dateValue(v){try{const d=v?.toDate?v.toDate():v instanceof Date?v:new Date(v);return d instanceof Date&&Number.isFinite(d.getTime())?d:null}catch{return null}}
 function dateText(v){const d=dateValue(v);return d?new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short'}).format(d):'—'}
 function isCredit(s){return s.status==='CREDIT'||s.paymentMethod==='Credit'}
@@ -90,23 +102,27 @@ function lineNetAmount(item){const qty=Number(item.qty||0),amount=Number(item.am
 function lineNetProfit(item){const qty=Number(item.qty||0),net=lineNetAmount(item),cost=qty*Number(item.costPrice||0);return Number.isFinite(Number(item.profit))?Number(item.profit):net-cost}
 function lineRefund(item,qty){const sold=Number(item.qty||0);return sold>0?Math.round((lineNetAmount(item)/sold)*qty*100)/100:0}
 function saleSearchText(s){return [s.id,s.customerName,s.mobile,s.mpesaCode,s.orderRef].filter(Boolean).join(' ').toLowerCase()}
+function pendingForSale(id){return creditRequests.find(r=>r.saleId===id&&r.status==='PENDING')}
 function renderSaleResults(){
  const q=$('saleSearch').value.trim().toLowerCase();
  if(!salesReady){$('saleResults').innerHTML='<div class="empty">Loading sales from Firebase…</div>';return}
  if(!q){$('saleResults').innerHTML='<div class="empty">Enter an invoice number, customer or phone number.</div>';return}
- const hits=sales.filter(s=>!isCredit(s)&&saleSearchText(s).includes(q)).sort((a,b)=>(dateValue(b.date)?.getTime()||0)-(dateValue(a.date)?.getTime()||0)).slice(0,12);
+ const hits=sales.filter(s=>saleSearchText(s).includes(q)).sort((a,b)=>(dateValue(b.date)?.getTime()||0)-(dateValue(a.date)?.getTime()||0)).slice(0,12);
  $('saleResults').innerHTML=hits.length?hits.map(s=>{
   const refunded=Number(s.refundedAmount||0),remaining=Math.max(0,Number(s.total||0)-refunded);
   const fully=s.refundStatus==='REFUNDED'||remaining<=.009;
-  return `<button type="button" class="result" data-sale="${esc(s.id)}"><span><b>${esc(s.id)}</b><span class="muted">${esc(s.customerName||'Walk-in Customer')} · ${esc(s.mobile||'')} · ${esc(dateText(s.date))}</span></span><span class="pill">${fully?'Fully refunded':'Balance KSh '+money(remaining)}</span></button>`;
- }).join(''):'<div class="empty">No matching paid invoice found. Credit sales are not processed here.</div>';
+  const credit=isCredit(s),pending=credit&&pendingForSale(s.id);
+  const label=fully?'Fully returned':pending?'Awaiting manager approval':credit?'Credit · manager approval':'Balance KSh '+money(remaining);
+  return `<button type="button" class="result" data-sale="${esc(s.id)}"><span><b>${esc(s.id)}</b><span class="muted">${esc(s.customerName||'Walk-in Customer')} · ${esc(s.mobile||'')} · ${esc(dateText(s.date))}</span></span><span class="pill">${esc(label)}</span></button>`;
+ }).join(''):'<div class="empty">No matching invoice found.</div>';
 }
 function selectedSale(){return sales.find(s=>s.id===selectedSaleId)||null}
 function renderSelected(){
  const s=selectedSale();
  if(!s){$('returnPanel').style.display='none';return}
+ const credit=isCredit(s),pending=credit&&pendingForSale(s.id);
  $('returnPanel').style.display='block';
- $('saleSummary').innerHTML=`<b>Invoice ${esc(s.id)}</b><br>${esc(s.customerName||'Walk-in Customer')} · ${esc(s.mobile||'—')}<br><span class="muted">${esc(dateText(s.date))} · Original sale KSh ${money(s.total)} · Previously refunded KSh ${money(s.refundedAmount||0)} · Payment: ${esc(s.paymentMethod||'—')}</span>`;
+ $('saleSummary').innerHTML=`<b>Invoice ${esc(s.id)}</b><br>${esc(s.customerName||'Walk-in Customer')} · ${esc(s.mobile||'—')}<br><span class="muted">${esc(dateText(s.date))} · Original sale KSh ${money(s.total)} · Previously returned KSh ${money(s.refundedAmount||0)} · Payment: ${esc(s.paymentMethod||'—')}</span>`;
  $('returnItems').innerHTML=(s.items||[]).map((item,i)=>{
   const sold=Number(item.qty||0),already=returnedQty(s,i),remaining=Math.max(0,sold-already);
   const perUnit=sold?lineNetAmount(item)/sold:0;
@@ -118,8 +134,14 @@ function renderSelected(){
   </tr>`;
  }).join('')||'<tr><td colspan="5" class="empty">This sale has no saved product lines.</td></tr>';
  const fully=s.refundStatus==='REFUNDED'||Number(s.refundedAmount||0)>=Number(s.total||0)-.009;
- $('processReturn').disabled=fully;
- $('formStatus').textContent=fully?'This invoice has been fully refunded.':'Select the quantity being returned on each item.';
+ $('methodLabel').textContent=credit?'Method for any excess refund':'Refund paid by';
+ $('referenceLabel').textContent=credit?'Payout reference (only needed if money is paid out)':'Payment reference (M-Pesa / bank)';
+ $('returnNotice').textContent=credit
+  ?'Credit returns first reduce the customer\'s outstanding debt. Only if the return value is greater than the remaining debt will the difference need to be paid back to the customer. A manager must approve the request. Stock is restored only when Restock is selected. Any Cash, M-Pesa or bank payout is recorded, not sent automatically.'
+  :'The refund amount is calculated from the original selling price, including the original discount. Stock is increased only when Restock is selected. Cash, M-Pesa or bank payouts are recorded here; this page does not initiate an actual M-Pesa or bank transfer.';
+ $('processReturn').textContent=credit?'Submit for manager approval':'Confirm & Record Refund';
+ $('processReturn').disabled=fully||!!pending;
+ $('formStatus').textContent=fully?'This invoice has been fully returned.':pending?'A credit return request is already awaiting manager approval.':credit?'This credit return will be sent to a manager; the customer debt will not change until approval.':'Select the quantity being returned on each item.';
  $('reference').required=false;
  preview();
 }
@@ -141,19 +163,153 @@ function renderHistory(){
  const rows=refunds.filter(r=>[r.id,r.saleId,r.customerName,r.reference,r.reason,r.method].filter(Boolean).join(' ').toLowerCase().includes(q)).sort((a,b)=>(dateValue(b.date)?.getTime()||0)-(dateValue(a.date)?.getTime()||0));
  $('refundRows').innerHTML=rows.length?rows.map(r=>{
   const qty=(r.items||[]).reduce((n,x)=>n+Number(x.quantity||0),0);
-  return `<tr><td><b>${esc(r.id)}</b></td><td>${esc(dateText(r.date))}</td><td>${esc(r.saleId)}</td><td>${esc(r.customerName||'—')}</td><td>${money(qty)}</td><td><b>KSh ${money(r.amount)}</b></td><td>${esc(r.method||'—')}</td><td>${esc(r.reason||'—')}</td><td>${r.restocked?'Restocked':'Not restocked'}</td></tr>`;
+  const note=r.creditReturnRequestId?'Debt reduced KSh '+money(r.debtReduction)+' · Paid out KSh '+money(r.payoutAmount):r.restocked?'Restocked':'Not restocked';
+  return `<tr><td><b>${esc(r.id)}</b></td><td>${esc(dateText(r.date))}</td><td>${esc(r.saleId)}</td><td>${esc(r.customerName||'—')}</td><td>${money(qty)}</td><td><b>KSh ${money(r.amount)}</b></td><td>${esc(r.method||'—')}</td><td>${esc(r.reason||'—')}</td><td>${esc(note)}</td></tr>`;
  }).join(''):'<tr><td colspan="9" class="empty">No refund records found.</td></tr>';
  $('refundCount').textContent=refunds.length;
  $('refundValue').textContent='KSh '+money(refunds.reduce((n,r)=>n+Number(r.amount||0),0));
  $('returnedUnits').textContent=money(refunds.reduce((n,r)=>n+(r.items||[]).reduce((a,x)=>a+Number(x.quantity||0),0),0));
 }
-async function processReturn(){
- const s=selectedSale();if(!s)return toast('Find and select a paid invoice first');
- if(saveBusy)return;
+function renderCreditRequests(){
+ if(!requestsReady){$('creditRequestRows').innerHTML='<tr><td colspan="7" class="empty">Loading credit return requests…</td></tr>';return}
+ const rows=creditRequests.filter(r=>r.status==='PENDING').sort((a,b)=>(dateValue(b.requestedAt||b.createdAt)?.getTime()||0)-(dateValue(a.requestedAt||a.createdAt)?.getTime()||0));
+ $('creditRequestRows').innerHTML=rows.length?rows.map(r=>{
+  const products=(r.items||[]).map(x=>`${x.productName||'Item'} × ${x.quantity}`).join(', ');
+  return `<tr><td><b>${esc(r.id)}</b><br><small>${esc(dateText(r.requestedAt||r.createdAt))}</small></td><td>${esc(r.saleId)}</td><td>${esc(r.customerName||'—')}</td><td>${esc(products)}</td><td><b>KSh ${money(r.amount)}</b></td><td>${esc(r.requestedByName||'Staff')}</td><td><button class="btn" data-approve-credit="${esc(r.id)}">Approve & Apply</button></td></tr>`;
+ }).join(''):'<tr><td colspan="7" class="empty">There are no credit return requests awaiting approval.</td></tr>';
+}
+function readSelections(){
  const selections=[...document.querySelectorAll('[data-return-qty]')].map(input=>({index:Number(input.dataset.returnQty),qty:Number(input.value||0)})).filter(x=>x.qty>0);
- if(!selections.length)return toast('Enter at least one quantity to return');
+ if(!selections.length){toast('Enter at least one quantity to return');return null}
  const invalid=[...document.querySelectorAll('[data-return-qty]')].find(x=>!x.checkValidity());
- if(invalid){invalid.reportValidity();return}
+ if(invalid){invalid.reportValidity();return null}
+ return selections;
+}
+async function submitCreditReturnRequest(){
+ const s=selectedSale();if(!s||!isCredit(s))return toast('Select a credit invoice first');
+ if(saveBusy)return;
+ if(!auth.currentUser)return toast('Sign in before requesting a credit return');
+ if(pendingForSale(s.id))return toast('A return request for this invoice is already pending');
+ const selections=readSelections();if(!selections)return;
+ const amount=preview();if(!(amount>0))return toast('Return value must be greater than zero');
+ const method=$('method').value,reference=$('reference').value.trim(),reason=$('reason').value,notes=$('notes').value.trim(),restock=$('restock').checked;
+ if((method==='M-Pesa'||method==='Bank')&&!reference)return toast('Enter the payout reference in case the return exceeds the unpaid debt');
+ if(!confirm('Send a manager approval request for KSh '+money(amount)+' on credit invoice '+s.id+'? The customer balance will not change until a manager approves it.'))return;
+ saveBusy=true;const btn=$('processReturn');btn.disabled=true;btn.textContent='Submitting request…';$('formStatus').textContent='Sending the request to Firebase…';
+ const requestRef=doc(collection(db,'creditReturnRequests')),saleRef=doc(db,'sales',s.id),requestedAt=new Date();
+ try{
+  await runTransaction(db,async tx=>{
+   const saleSnap=await tx.get(saleRef);if(!saleSnap.exists())throw new Error('Original invoice was not found.');
+   const fresh={id:saleSnap.id,...saleSnap.data()};
+   if(!isCredit(fresh))throw new Error('This invoice is no longer a credit sale.');
+   const total=selections.reduce((n,x)=>{
+    const item=fresh.items?.[x.index];if(!item)throw new Error('A sale item was not found.');
+    const remaining=Number(item.qty||0)-Number(fresh.refundedQtyByLine?.[String(x.index)]||0);
+    if(x.qty<=0||x.qty>remaining+.000001)throw new Error('Return quantity has changed. Refresh the invoice and try again.');
+    return n+lineRefund(item,x.qty);
+   },0);
+   if(Math.abs(total-amount)>.02)throw new Error('Invoice details changed. Refresh and review the return amount.');
+   const pendingItems=selections.map(x=>({lineIndex:x.index,quantity:x.qty,productName:fresh.items[x.index].name||'Product',productId:fresh.items[x.index].productId||''}));
+   tx.set(requestRef,{
+    ...(fresh.companyId?{companyId:fresh.companyId}:companyId?{companyId}:{}),
+    id:requestRef.id,saleId:s.id,customerName:fresh.customerName||'Customer',mobile:fresh.mobile||'',
+    items:pendingItems,amount,reason,notes,restock,payoutMethod:method,payoutReference:reference,
+    status:'PENDING',requestedBy:auth.currentUser.uid,requestedByName:auth.currentUser.email||localStorage.getItem('goldbizna_username')||'Staff',
+    requestedAt:requestedAt.toISOString(),createdAt:serverTimestamp()
+   });
+  });
+  $('formStatus').textContent='Request submitted. A manager must approve it before the debt or stock changes.';
+  $('notes').value='';$('reference').value='';$('returnPanel').style.display='none';selectedSaleId='';$('saleSearch').value='';renderSaleResults();
+  toast('Credit return request sent for manager approval');
+ }catch(e){console.error('Credit return request failed:',e);$('formStatus').textContent='Request not submitted: '+(e.message||e.code||'Firebase error');$('formStatus').classList.add('error');toast('Request failed: '+(e.message||e.code||'error'))}
+ finally{saveBusy=false;btn.disabled=false;btn.textContent='Submit for manager approval'}
+}
+async function approveCreditReturnRequest(requestId){
+ if(saveBusy)return;
+ const req=creditRequests.find(r=>r.id===requestId&&r.status==='PENDING');if(!req)return toast('This request is no longer pending');
+ if(!auth.currentUser)return toast('Sign in before approving a request');
+ const btn=document.querySelector('[data-approve-credit="'+CSS.escape(requestId)+'"]');
+ saveBusy=true;if(btn){btn.disabled=true;btn.textContent='Applying…'}
+ $('approvalStatus').textContent='Verifying manager approval and applying the credit return atomically…';
+ const requestRef=doc(db,'creditReturnRequests',requestId),saleRef=doc(db,'sales',req.saleId),debtRef=doc(db,'debts',req.saleId);
+ const generatedAt=new Date(),refundId='RET-C-'+generatedAt.getFullYear()+String(generatedAt.getMonth()+1).padStart(2,'0')+String(generatedAt.getDate()).padStart(2,'0')+'-'+generatedAt.getTime().toString().slice(-7)+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
+ const refundRef=doc(db,'refunds',refundId),approvedBy=auth.currentUser.email||auth.currentUser.uid;
+ try{
+  let outcome=null;
+  await runTransaction(db,async tx=>{
+   const [requestSnap,saleSnap,debtSnap]=await Promise.all([tx.get(requestRef),tx.get(saleRef),tx.get(debtRef)]);
+   if(!requestSnap.exists()||requestSnap.data().status!=='PENDING')throw new Error('This request has already been processed or is no longer pending.');
+   if(!saleSnap.exists())throw new Error('The original credit invoice is missing.');
+   if(!debtSnap.exists())throw new Error('The customer credit account is missing. Check Credit & Debts before approving.');
+   const request=requestSnap.data(),fresh={id:saleSnap.id,...saleSnap.data()},debt=debtSnap.data();
+   if(!isCredit(fresh))throw new Error('The original invoice is not a credit sale.');
+   if(String(request.companyId||'')!==String(fresh.companyId||''))throw new Error('Company mismatch. The request and invoice do not belong to the same company.');
+   const selections=(request.items||[]).map(x=>({index:Number(x.lineIndex),qty:Number(x.quantity)}));
+   if(!selections.length)throw new Error('This request has no return items.');
+   const selected=selections.map(x=>{
+    const item=fresh.items?.[x.index];if(!item)throw new Error('A returned product line no longer exists.');
+    const sold=Number(item.qty||0),already=Number(fresh.refundedQtyByLine?.[String(x.index)]||0),remaining=Math.max(0,sold-already);
+    if(!Number.isFinite(x.qty)||x.qty<=0||x.qty>remaining+.000001)throw new Error('Return quantity exceeds the remaining sold quantity for '+(item.name||'an item')+'.');
+    return {index:x.index,item,quantity:x.qty,amount:lineRefund(item,x.qty),cost:Number(item.costPrice||0)*x.qty,profit:sold>0?lineNetProfit(item)/sold*x.qty:0};
+   });
+   const previous=Number(fresh.refundedAmount||0),remainingValue=Math.max(0,Number(fresh.total||0)-previous);
+   const refundAmount=Math.min(selected.reduce((n,x)=>n+x.amount,0),remainingValue);
+   if(!(refundAmount>0)||Math.abs(refundAmount-Number(request.amount||0))>.02)throw new Error('The refund amount has changed. Reject this request and submit a fresh one.');
+   const debtAmount=Number(debt.amount??fresh.total),oldPaid=Number(debt.paid||0),oldBalance=Number(debt.balance??(debtAmount-oldPaid));
+   if(!Number.isFinite(debtAmount)||!Number.isFinite(oldPaid)||!Number.isFinite(oldBalance)||Math.abs((debtAmount-oldPaid)-oldBalance)>.05)throw new Error('The credit account totals do not reconcile. Correct the account before approving this return.');
+   const newDebtAmount=Math.max(0,debtAmount-refundAmount),newPaid=Math.min(oldPaid,newDebtAmount),newBalance=Math.max(0,newDebtAmount-newPaid);
+   const debtReduction=Math.max(0,oldBalance-newBalance),payoutAmount=Math.max(0,oldPaid-newPaid);
+   if(Math.abs(debtReduction+payoutAmount-refundAmount)>.05)throw new Error('The debt adjustment does not balance. Manager review is required.');
+   const payoutMethod=String(request.payoutMethod||'Cash'),payoutReference=String(request.payoutReference||'');
+   if(payoutAmount>.009&&(payoutMethod==='M-Pesa'||payoutMethod==='Bank')&&!payoutReference)throw new Error('A payout reference is required before paying the excess amount.');
+   const productTotals=new Map();
+   if(request.restock){
+    selected.forEach(x=>{
+     const productId=String(x.item.productId||'');if(!productId)throw new Error('Cannot restock '+(x.item.name||'an item')+' because its original inventory link is missing.');
+     productTotals.set(productId,(productTotals.get(productId)||0)+x.quantity);
+    });
+   }
+   const productRefs=[...productTotals.keys()].map(id=>[id,doc(db,'inventory',id)]);
+   const productSnaps=await Promise.all(productRefs.map(([,ref])=>tx.get(ref)));
+   const nextQty={...(fresh.refundedQtyByLine||{})};
+   selected.forEach(x=>nextQty[String(x.index)]=Number(nextQty[String(x.index)]||0)+x.quantity);
+   const newRefundedAmount=Math.min(Number(fresh.total||0),previous+refundAmount);
+   const fullyReturned=(fresh.items||[]).every((item,i)=>Number(nextQty[String(i)]||0)>=Number(item.qty||0)-.000001);
+   const fullByValue=newRefundedAmount>=Number(fresh.total||0)-.009;
+   const newRefundedCost=Number(fresh.refundedCost||0)+selected.reduce((n,x)=>n+x.cost,0);
+   const newRefundedProfit=Number(fresh.refundedProfit||0)+selected.reduce((n,x)=>n+x.profit,0);
+   const refundItems=selected.map(x=>({lineIndex:x.index,productId:x.item.productId||'',productName:x.item.name||'Product',sku:x.item.sku||'',quantity:x.quantity,unitPrice:Number(x.item.price||0),refundAmount:x.amount,unitCost:Number(x.item.costPrice||0),restocked:!!request.restock}));
+   const companyFields=fresh.companyId?{companyId:fresh.companyId}:request.companyId?{companyId:request.companyId}:{};
+   productRefs.forEach(([id,ref],i)=>{
+    const snap=productSnaps[i];if(!snap.exists())throw new Error('Inventory item '+id+' no longer exists.');
+    const current=Number(snap.data().stock??snap.data().quantity??snap.data().qty??0);
+    if(!Number.isFinite(current)||current<0)throw new Error('Inventory quantity is invalid for '+id+'.');
+    tx.update(ref,{stock:current+productTotals.get(id),updatedAt:serverTimestamp(),lastReturnAt:serverTimestamp()});
+   });
+   const movementRefs=selected.map(()=>doc(collection(db,'stockMovements')));
+   selected.forEach((x,i)=>{
+    const matchIndex=productRefs.findIndex(([id])=>id===String(x.item.productId||''));
+    const before=matchIndex>=0?Number(productSnaps[matchIndex].data().stock??productSnaps[matchIndex].data().quantity??productSnaps[matchIndex].data().qty??0):0;
+    const priorSame=selected.slice(0,i).filter(y=>String(y.item.productId||'')===String(x.item.productId||'')).reduce((n,y)=>n+y.quantity,0);
+    const after=request.restock?before+priorSame+x.quantity:before;
+    tx.set(movementRefs[i],{...companyFields,type:'CREDIT_CUSTOMER_RETURN',productId:x.item.productId||'',productName:x.item.name||'Product',quantity:request.restock?x.quantity:0,quantityBefore:before+priorSame,quantityAfter:after,unitCost:Number(x.item.costPrice||0),totalCost:x.cost,saleId:fresh.id,invoiceNo:fresh.id,refundId,refundRequestId:requestId,reason:request.reason||'CREDIT_RETURN',restocked:!!request.restock,createdAt:serverTimestamp(),movementDate:[generatedAt.getFullYear(),String(generatedAt.getMonth()+1).padStart(2,'0'),String(generatedAt.getDate()).padStart(2,'0')].join('-')});
+   });
+   const record={...companyFields,id:refundId,saleId:fresh.id,invoiceNo:fresh.id,creditReturnRequestId:requestId,refundType:'CREDIT_RETURN',customerName:fresh.customerName||'Customer',mobile:fresh.mobile||'',date:generatedAt.toISOString(),amount:refundAmount,debtReduction,payoutAmount,method:payoutAmount>.009?payoutMethod:'CREDIT_BALANCE',payoutMethod,payoutReference,reason:request.reason||'CREDIT_RETURN',notes:request.notes||'',restocked:!!request.restock,items:refundItems,originalPaymentMethod:'Credit',createdBy:request.requestedByName||'Staff',approvedBy,createdAt:serverTimestamp()};
+   tx.update(requestRef,{status:'APPROVED',approvedBy:auth.currentUser.uid,approvedAt:serverTimestamp(),processedAt:serverTimestamp(),refundId});
+   tx.update(saleRef,{refundedAmount:newRefundedAmount,refundedCost:newRefundedCost,refundedProfit:newRefundedProfit,refundedQtyByLine:nextQty,refundCount:Number(fresh.refundCount||0)+1,refundStatus:fullyReturned||fullByValue?'REFUNDED':'PARTIALLY_REFUNDED',lastRefundAt:serverTimestamp(),lastCreditReturnRequestId:requestId});
+   tx.update(debtRef,{amount:newDebtAmount,paid:newPaid,balance:newBalance,status:newBalance<=.009?'PAID':'OPEN',creditReturnedAmount:Number(debt.creditReturnedAmount||0)+refundAmount,refundedToCustomer:Number(debt.refundedToCustomer||0)+payoutAmount,lastCreditReturnRequestId:requestId,updatedAt:serverTimestamp()});
+   tx.set(refundRef,record);
+   outcome={refundId,refundAmount,debtReduction,payoutAmount,newBalance,restocked:!!request.restock};
+  });
+  $('approvalStatus').textContent='Approved and applied: '+refundId+' · debt reduced KSh '+money(outcome.debtReduction)+' · payout KSh '+money(outcome.payoutAmount)+' · new balance KSh '+money(outcome.newBalance);
+  toast('Credit return approved and applied');
+ }catch(e){console.error('Credit return approval failed:',e);$('approvalStatus').textContent='Not approved/applied: '+(e.message||e.code||'Firebase error');$('approvalStatus').classList.add('error');toast('Approval failed: '+(e.message||e.code||'error'))}
+ finally{saveBusy=false;renderCreditRequests();if(btn){btn.disabled=false;btn.textContent='Approve & Apply'}}
+}
+async function processReturn(){
+ const s=selectedSale();if(!s||isCredit(s))return toast('Choose a paid invoice, or submit the credit return for manager approval');
+ if(saveBusy)return;
+ const selections=readSelections();if(!selections)return;
  const amount=preview();if(!(amount>0))return toast('Refund amount must be greater than zero');
  const method=$('method').value,reference=$('reference').value.trim(),reason=$('reason').value,notes=$('notes').value.trim(),restock=$('restock').checked;
  if((method==='M-Pesa'||method==='Bank')&&!reference)return toast('Enter the refund transaction or bank reference');
@@ -165,7 +321,7 @@ async function processReturn(){
   await runTransaction(db,async tx=>{
    const saleSnap=await tx.get(saleRef);if(!saleSnap.exists())throw new Error('Original invoice was not found in Firebase.');
    const fresh=saleSnap.data();
-   if(isCredit(fresh))throw new Error('Credit invoices must be handled through Credit & Debts.');
+   if(isCredit(fresh))throw new Error('This is a credit sale. Submit it for manager approval instead.');
    if(fresh.refundStatus==='REFUNDED')throw new Error('This invoice has already been fully refunded.');
    const selected=selections.map(x=>{
     const item=fresh.items?.[x.index];if(!item)throw new Error('A sale item was not found. Refresh this page.');
@@ -189,7 +345,7 @@ async function processReturn(){
    const productSnaps=await Promise.all(productRefs.map(([,ref])=>tx.get(ref)));
    const nextQty={...(fresh.refundedQtyByLine||{})};
    selected.forEach(x=>nextQty[String(x.index)]=Number(nextQty[String(x.index)]||0)+x.quantity);
-   let newAmount=Math.min(Number(fresh.total||0),previous+freshAmount);
+   const newAmount=Math.min(Number(fresh.total||0),previous+freshAmount);
    const fullyReturned=(fresh.items||[]).every((item,i)=>Number(nextQty[String(i)]||0)>=Number(item.qty||0)-.000001);
    const fullByValue=newAmount>=Number(fresh.total||0)-.009;
    const newCost=Number(fresh.refundedCost||0)+selected.reduce((n,x)=>n+x.cost,0);
@@ -204,7 +360,8 @@ async function processReturn(){
    });
    const movementRefs=selected.map(()=>doc(collection(db,'stockMovements')));
    selected.forEach((x,i)=>{
-    const before=productRefs.find(([id])=>id===String(x.item.productId||''))?Number(productSnaps[productRefs.findIndex(([id])=>id===String(x.item.productId||''))].data().stock??productSnaps[productRefs.findIndex(([id])=>id===String(x.item.productId||''))].data().quantity??0):0;
+    const matchIndex=productRefs.findIndex(([id])=>id===String(x.item.productId||''));
+    const before=matchIndex>=0?Number(productSnaps[matchIndex].data().stock??productSnaps[matchIndex].data().quantity??productSnaps[matchIndex].data().qty??0):0;
     const priorSame=selected.slice(0,i).filter(y=>String(y.item.productId||'')===String(x.item.productId||'')).reduce((n,y)=>n+y.quantity,0);
     const after=restock?before+priorSame+x.quantity:before;
     tx.set(movementRefs[i],{...(fresh.companyId?{companyId:fresh.companyId}:companyId?{companyId}:{}),type:restock?'CUSTOMER_RETURN':'CUSTOMER_RETURN_NOT_RESTOCKED',productId:x.item.productId||'',productName:x.item.name||'Product',quantity:restock?x.quantity:0,quantityBefore:before+priorSame,quantityAfter:after,unitCost:Number(x.item.costPrice||0),totalCost:x.cost,saleId:s.id,invoiceNo:s.id,refundId,reason,createdAt:serverTimestamp(),movementDate:[generatedAt.getFullYear(),String(generatedAt.getMonth()+1).padStart(2,'0'),String(generatedAt.getDate()).padStart(2,'0')].join('-')});
@@ -213,9 +370,8 @@ async function processReturn(){
    tx.update(saleRef,{refundedAmount:newAmount,refundedCost:newCost,refundedProfit:newProfit,refundedQtyByLine:nextQty,refundCount:Number(fresh.refundCount||0)+1,refundStatus:fullyReturned||fullByValue?'REFUNDED':'PARTIALLY_REFUNDED',lastRefundAt:serverTimestamp()});
   });
   $('formStatus').textContent='Refund '+refundId+' saved successfully to Firebase.';
-  $('notes').value='';$('reference').value='';
-  toast('Refund recorded • '+refundId);
-  $('returnPanel').style.display='none';selectedSaleId='';$('saleSearch').value='';$('saleResults').innerHTML='<div class="empty">Search for another paid invoice.</div>';
+  $('notes').value='';$('reference').value='';toast('Refund recorded • '+refundId);
+  $('returnPanel').style.display='none';selectedSaleId='';$('saleSearch').value='';$('saleResults').innerHTML='<div class="empty">Search for another invoice.</div>';
  }catch(e){console.error('Refund transaction failed:',e);$('formStatus').textContent='Refund was not saved: '+(e.message||e.code||'Firebase error');$('formStatus').classList.add('error');toast('Refund not saved: '+(e.message||e.code||'error'))}
  finally{saveBusy=false;btn.disabled=false;btn.textContent='Confirm & Record Refund'}
 }
@@ -224,10 +380,12 @@ $('saleResults').addEventListener('click',e=>{const b=e.target.closest('[data-sa
 $('returnItems').addEventListener('input',e=>{if(e.target.matches('[data-return-qty]'))preview()});
 $('method').addEventListener('change',()=>{$('reference').placeholder=$('method').value==='Cash'?'Optional cash reference':'Transaction or bank reference (required)'});
 $('historySearch').addEventListener('input',renderHistory);
-$('processReturn').addEventListener('click',processReturn);
+$('processReturn').addEventListener('click',()=>{const s=selectedSale();if(isCredit(s))submitCreditReturnRequest();else processReturn()});
+$('creditRequestRows').addEventListener('click',e=>{const b=e.target.closest('[data-approve-credit]');if(b)approveCreditReturnRequest(b.dataset.approveCredit)});
 $('cancelReturn').onclick=()=>{selectedSaleId='';$('returnPanel').style.display='none'};
-onSnapshot(scoped('sales'),snap=>{sales=snap.docs.map(d=>({...d.data(),id:d.id}));sales.sort((a,b)=>(dateValue(b.date)?.getTime()||0)-(dateValue(a.date)?.getTime()||0));salesReady=true;$('cloudStatus').textContent='Connected to Firebase sales • '+sales.length+' invoices';renderSaleResults();renderHistory();},err=>{$('cloudStatus').textContent='Firebase sales unavailable: '+(err.code||err.message);$('cloudStatus').classList.add('error');salesReady=true;renderSaleResults()});
+onSnapshot(scoped('sales'),snap=>{sales=snap.docs.map(d=>({...d.data(),id:d.id}));sales.sort((a,b)=>(dateValue(b.date)?.getTime()||0)-(dateValue(a.date)?.getTime()||0));salesReady=true;$('cloudStatus').textContent='Connected to Firebase sales • '+sales.length+' invoices';renderSaleResults();if(selectedSaleId)renderSelected();renderHistory();},err=>{$('cloudStatus').textContent='Firebase sales unavailable: '+(err.code||err.message);$('cloudStatus').classList.add('error');salesReady=true;renderSaleResults()});
 onSnapshot(scoped('refunds'),snap=>{refunds=snap.docs.map(d=>({...d.data(),id:d.id}));refundsReady=true;renderHistory()},err=>{$('refundRows').innerHTML='<tr><td colspan="9" class="empty">Refund history unavailable. Check Firestore rules: '+esc(err.code||err.message)+'</td></tr>';refundsReady=true;renderHistory()});
+onSnapshot(scoped('creditReturnRequests'),snap=>{creditRequests=snap.docs.map(d=>({...d.data(),id:d.id}));requestsReady=true;renderCreditRequests();renderSaleResults();if(selectedSaleId)renderSelected()},err=>{$('creditRequestRows').innerHTML='<tr><td colspan="7" class="empty">Credit return requests unavailable: '+esc(err.code||err.message)+'</td></tr>';requestsReady=true;});
 </script>
 <script src="app-nav.js" defer></script>
 <script src="./controllers/health-watchdog.js" defer></script>

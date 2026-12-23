@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MABROUK TRADER'S - Returns & Refunds</title>
+<link rel="stylesheet" href="premium.css?v=2026-11-24-fit22-fit">
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}body{margin:0;background:#f5f7f5;color:#202520}.top{height:66px;background:#fff;border-bottom:1px solid #e0e5e0;display:flex;align-items:center;gap:12px;padding:0 18px;position:sticky;top:0;z-index:20}.brand{font-weight:900;color:#087a0b;font-size:19px}.spacer{flex:1}.top a{font-size:12px;text-decoration:none;color:#222;background:#f1f4f1;padding:9px 12px;border-radius:7px}.page{max-width:1300px;margin:auto;padding:18px}h1{font-size:26px}.sub{color:#737b73;font-size:13px;margin-top:5px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.card,.panel{background:#fff;border:1px solid #e0e5e0;border-radius:10px}.card{padding:15px}.label{font-size:10px;color:#737b73;font-weight:900;text-transform:uppercase}.value{font-size:22px;font-weight:900;color:#087a0b;margin-top:7px}.panel{margin-top:15px;overflow:hidden}.head{padding:14px 16px;font-weight:900;border-bottom:1px solid #e6eae6}.body{padding:15px}.search{width:100%;height:44px;border:1px solid #cbd4cb;border-radius:7px;padding:0 12px}.results{display:grid;gap:8px;margin-top:9px}.result{display:flex;align-items:center;gap:10px;width:100%;border:1px solid #e0e5e0;background:#fff;border-radius:8px;padding:10px;text-align:left;cursor:pointer}.result:hover{border-color:#087a0b}.result b{display:block}.muted{color:#737b73;font-size:11px}.pill{margin-left:auto;background:#edf7ed;color:#087a0b;padding:5px 8px;border-radius:20px;font-size:10px;font-weight:900}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-size:11px;font-weight:900;color:#606960;margin-bottom:5px}.field input,.field select,.field textarea{width:100%;min-height:42px;border:1px solid #ccd4cc;border-radius:7px;padding:9px;background:#fff}.field textarea{min-height:72px;resize:vertical}.selected{background:#f5f8f5;border:1px solid #e0e5e0;border-radius:8px;padding:13px;margin-bottom:12px}.items{overflow:auto;border:1px solid #e0e5e0;border-radius:8px}.items table,.history table{width:100%;border-collapse:collapse;min-width:640px}.items th,.items td,.history th,.history td{font-size:11px;text-align:left;padding:10px;border-bottom:1px solid #edf0ed}.items th,.history th{background:#f5f8f5;color:#687168;text-transform:uppercase;font-size:10px}.items input{width:80px;height:34px;border:1px solid #ccd4cc;border-radius:6px;padding:4px 7px}.totals{display:flex;justify-content:space-between;align-items:center;background:#f5f8f5;border-radius:8px;padding:13px;margin-top:12px;font-weight:900}.totals strong{font-size:20px;color:#087a0b}.check{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;margin:13px 0}.check input{width:18px;height:18px}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.btn{height:42px;padding:0 15px;border:0;border-radius:7px;background:#087a0b;color:#fff;font-weight:900;cursor:pointer}.danger{background:#b42323}.secondary{background:#fff;border:1px solid #ccd4cc;color:#303830}.btn:disabled{opacity:.55;cursor:not-allowed}.notice{font-size:11px;color:#6d756d;background:#f7f9f7;border:1px solid #e5eae5;border-radius:7px;padding:10px;margin-top:10px;line-height:1.5}.empty{text-align:center;color:#7a827a;padding:25px}.toast{display:none;position:fixed;right:15px;bottom:15px;background:#222;color:#fff;padding:12px 15px;border-radius:8px;z-index:99;max-width:90vw}.status{font-size:11px;color:#6e776e;margin-top:8px}.status.error{color:#b42323}.history{overflow:auto}.statGreen{color:#087a0b;font-weight:900}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}.page{padding:12px}}
+@media(max-width:520px){.top{padding:0 9px;gap:6px}.brand{font-size:14px}.top a{font-size:10px;padding:8px}.cards{grid-template-columns:1fr 1fr}.page{padding:10px}h1{font-size:22px}}
+@media print{.top,.noPrint,#returnPanel{display:none!important}.page{padding:0}.panel{border:0}}
+</style>
+<style id="mt-auth-lock">html:not(.mt-auth-ready) body{visibility:hidden!important}</style>
+<script type="module" src="./auth.js"></script>
+</head>
+<body>
+<header class="top"><div class="brand">MABROUK TRADER'S</div><div class="spacer"></div><a href="sales.html">Sales History</a><a href="pos.html">POS</a><a href="debts.html">Credit & Debts</a></header>
+<main class="page">
+<h1>Returns & Refunds</h1>
+<p class="sub">Record customer returns against the original paid invoice. Every return is saved in Firebase with an audit trail.</p>
+<section class="cards">
+<div class="card"><div class="label">Refunds Recorded</div><div class="value" id="refundCount">0</div></div>
+<div class="card"><div class="label">Refund Value</div><div class="value" id="refundValue">KSh 0.00</div></div>
+<div class="card"><div class="label">Items Returned</div><div class="value" id="returnedUnits">0</div></div>
+</section>
+
+<section class="panel noPrint">
+<div class="head">1. Find the original sale</div>
+<div class="body">
+<input class="search" id="saleSearch" placeholder="Search invoice number, customer name or phone...">
+<div class="results" id="saleResults"><div class="empty">Search for a paid invoice to begin.</div></div>
+<div class="status" id="cloudStatus">Connecting to Firebase…</div>
+</div>
+</section>
+
+<section class="panel" id="returnPanel" style="display:none">
+<div class="head">2. Choose items and record the refund</div>
+<div class="body">
+<div class="selected" id="saleSummary"></div>
+<div class="items"><table>
+<thead><tr><th>Product</th><th>Sold</th><th>Already returned</th><th>Return now</th><th>Refund value</th></tr></thead>
+<tbody id="returnItems"></tbody>
+</table></div>
+<div class="totals"><span>Refund amount</span><strong id="refundPreview">KSh 0.00</strong></div>
+<div class="grid" style="margin-top:14px">
+<div class="field"><label for="reason">Return reason</label><select id="reason"><option value="CUSTOMER_REQUEST">Customer changed mind</option><option value="WRONG_ITEM">Wrong item supplied</option><option value="DAMAGED">Damaged item</option><option value="DEFECTIVE">Defective item</option><option value="OTHER">Other</option></select></div>
+<div class="field"><label for="method">Refund paid by</label><select id="method"><option>Cash</option><option>M-Pesa</option><option>Bank</option></select></div>
+<div class="field"><label for="reference">Payment reference (M-Pesa / bank)</label><input id="reference" placeholder="Transaction or bank reference"></div>
+<div class="field"><label for="notes">Additional notes</label><textarea id="notes" placeholder="Optional details about the returned items"></textarea></div>
+</div>
+<label class="check"><input type="checkbox" id="restock" checked> Returned items are in good condition and should be added back to stock</label>
+<div class="notice">The refund amount is calculated from the original selling price, including the original discount. Stock is increased only when Restock is selected. Cash, M-Pesa or bank payouts are recorded here; this page does not initiate an actual M-Pesa or bank transfer. Credit invoices are handled separately in Credit & Debts.</div>
+<div class="actions">
+<button class="btn danger" id="processReturn">Confirm & Record Refund</button>
+<button class="btn secondary" id="cancelReturn">Cancel</button>
+</div>
+<div class="status" id="formStatus"></div>
+</div>
+</section>
+
+<section class="panel">
+<div class="head">Return & refund history</div>
+<div class="body">
+<input class="search noPrint" id="historySearch" placeholder="Search refund number, invoice, customer or reference...">
+<div class="history" style="margin-top:10px"><table>
+<thead><tr><th>Refund No.</th><th>Date</th><th>Invoice</th><th>Customer</th><th>Items</th><th>Amount</th><th>Paid by</th><th>Reason</th><th>Stock</th></tr></thead>
+<tbody id="refundRows"><tr><td colspan="9" class="empty">Loading refund history…</td></tr></tbody>
+</table></div>
+</div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+<script type="module">
+import { db, auth } from './firebase.js';
+import { collection, onSnapshot, query, where, doc, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js';
+
+const companyId=new URLSearchParams(location.search).get('companyId')||'';
+const scoped=name=>{const ref=collection(db,name);return companyId?query(ref,where('companyId','==',companyId)):ref};
+const $=id=>document.getElementById(id);
+const money=n=>Number(n||0).toFixed(2);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+let sales=[],refunds=[],selectedSaleId='',salesReady=false,refundsReady=false,saveBusy=false;
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.mtToast);window.mtToast=setTimeout(()=>$('toast').style.display='none',2600)}
+function dateValue(v){try{const d=v?.toDate?v.toDate():v instanceof Date?v:new Date(v);return d instanceof Date&&Number.isFinite(d.getTime())?d:null}catch{return null}}
+function dateText(v){const d=dateValue(v);return d?new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short'}).format(d):'—'}
+function isCredit(s){return s.status==='CREDIT'||s.paymentMethod==='Credit'}
+function returnedQty(s,index){return Number(s.refundedQtyByLine?.[String(index)]||0)}
+function lineNetAmount(item){const qty=Number(item.qty||0),amount=Number(item.amount??qty*Number(item.price||0)),discount=Number(item.discountShare||0);return Math.max(0,amount-discount)}
+function lineNetProfit(item){const qty=Number(item.qty||0),net=lineNetAmount(item),cost=qty*Number(item.costPrice||0);return Number.isFinite(Number(item.profit))?Number(item.profit):net-cost}
+function lineRefund(item,qty){const sold=Number(item.qty||0);return sold>0?Math.round((lineNetAmount(item)/sold)*qty*100)/100:0}
+function saleSearchText(s){return [s.id,s.customerName,s.mobile,s.mpesaCode,s.orderRef].filter(Boolean).join(' ').toLowerCase()}
+function renderSaleResults(){
+ const q=$('saleSearch').value.trim().toLowerCase();
+ if(!salesReady){$('saleResults').innerHTML='<div class="empty">Loading sales from Firebase…</div>';return}
+ if(!q){$('saleResults').innerHTML='<div class="empty">Enter an invoice number, customer or phone number.</div>';return}
+ const hits=sales.filter(s=>!isCredit(s)&&saleSearchText(s).includes(q)).sort((a,b)=>(dateValue(b.date)?.getTime()||0)-(dateValue(a.date)?.getTime()||0)).slice(0,12);
+ $('saleResults').innerHTML=hits.length?hits.map(s=>{
+  const refunded=Number(s.refundedAmount||0),remaining=Math.max(0,Number(s.total||0)-refunded);
+  const fully=s.refundStatus==='REFUNDED'||remaining<=.009;
+  return `<button type="button" class="result" data-sale="${esc(s.id)}"><span><b>${esc(s.id)}</b><span class="muted">${esc(s.customerName||'Walk-in Customer')} · ${esc(s.mobile||'')} · ${esc(dateText(s.date))}</span></span><span class="pill">${fully?'Fully refunded':'Balance KSh '+money(remaining)}</span></button>`;
+ }).join(''):'<div class="empty">No matching paid invoice found. Credit sales are not processed here.</div>';
+}
+function selectedSale(){return sales.find(s=>s.id===selectedSaleId)||null}
+function renderSelected(){
+ const s=selectedSale();
+ if(!s){$('returnPanel').style.display='none';return}
+ $('returnPanel').style.display='block';
+ $('saleSummary').innerHTML=`<b>Invoice ${esc(s.id)}</b><br>${esc(s.customerName||'Walk-in Customer')} · ${esc(s.mobile||'—')}<br><span class="muted">${esc(dateText(s.date))} · Original sale KSh ${money(s.total)} · Previously refunded KSh ${money(s.refundedAmount||0)} · Payment: ${esc(s.paymentMethod||'—')}</span>`;
+ $('returnItems').innerHTML=(s.items||[]).map((item,i)=>{
+  const sold=Number(item.qty||0),already=returnedQty(s,i),remaining=Math.max(0,sold-already);
+  const perUnit=sold?lineNetAmount(item)/sold:0;
+  return `<tr>
+   <td><b>${esc(item.name||'Product')}</b><br><span class="muted">${esc(item.sku||item.productId||'')}</span></td>
+   <td>${money(sold)}</td><td>${money(already)}</td>
+   <td><input type="number" min="0" max="${remaining}" step="0.01" value="0" data-return-qty="${i}" ${remaining<=.0001?'disabled':''}></td>
+   <td>KSh <span data-line-refund="${i}">0.00</span><span class="muted"> / unit KSh ${money(perUnit)}</span></td>
+  </tr>`;
+ }).join('')||'<tr><td colspan="5" class="empty">This sale has no saved product lines.</td></tr>';
+ const fully=s.refundStatus==='REFUNDED'||Number(s.refundedAmount||0)>=Number(s.total||0)-.009;
+ $('processReturn').disabled=fully;
+ $('formStatus').textContent=fully?'This invoice has been fully refunded.':'Select the quantity being returned on each item.';
+ $('reference').required=false;
+ preview();
+}
+function preview(){
+ const s=selectedSale();if(!s)return;
+ let total=0;
+ document.querySelectorAll('[data-return-qty]').forEach(input=>{
+  const i=Number(input.dataset.returnQty),item=s.items?.[i],qty=Number(input.value||0),sold=Number(item?.qty||0),remaining=Math.max(0,sold-returnedQty(s,i));
+  if(!Number.isFinite(qty)||qty<0||qty>remaining){input.setCustomValidity('Return quantity must be between 0 and '+remaining);total+=0}
+  else{input.setCustomValidity('');const amount=lineRefund(item,qty);total+=amount;const el=document.querySelector('[data-line-refund="'+i+'"]');if(el)el.textContent=money(amount)}
+ });
+ total=Math.min(total,Math.max(0,Number(s.total||0)-Number(s.refundedAmount||0)));
+ $('refundPreview').textContent='KSh '+money(total);
+ return total;
+}
+function renderHistory(){
+ if(!refundsReady){$('refundRows').innerHTML='<tr><td colspan="9" class="empty">Loading refund history…</td></tr>';return}
+ const q=$('historySearch').value.trim().toLowerCase();
+ const rows=refunds.filter(r=>[r.id,r.saleId,r.customerName,r.reference,r.reason,r.method].filter(Boolean).join(' ').toLowerCase().includes(q)).sort((a,b)=>(dateValue(b.date)?.getTime()||0)-(dateValue(a.date)?.getTime()||0));
+ $('refundRows').innerHTML=rows.length?rows.map(r=>{
+  const qty=(r.items||[]).reduce((n,x)=>n+Number(x.quantity||0),0);
+  return `<tr><td><b>${esc(r.id)}</b></td><td>${esc(dateText(r.date))}</td><td>${esc(r.saleId)}</td><td>${esc(r.customerName||'—')}</td><td>${money(qty)}</td><td><b>KSh ${money(r.amount)}</b></td><td>${esc(r.method||'—')}</td><td>${esc(r.reason||'—')}</td><td>${r.restocked?'Restocked':'Not restocked'}</td></tr>`;
+ }).join(''):'<tr><td colspan="9" class="empty">No refund records found.</td></tr>';
+ $('refundCount').textContent=refunds.length;
+ $('refundValue').textContent='KSh '+money(refunds.reduce((n,r)=>n+Number(r.amount||0),0));
+ $('returnedUnits').textContent=money(refunds.reduce((n,r)=>n+(r.items||[]).reduce((a,x)=>a+Number(x.quantity||0),0),0));
+}
+async function processReturn(){
+ const s=selectedSale();if(!s)return toast('Find and select a paid invoice first');
+ if(saveBusy)return;
+ const selections=[...document.querySelectorAll('[data-return-qty]')].map(input=>({index:Number(input.dataset.returnQty),qty:Number(input.value||0)})).filter(x=>x.qty>0);
+ if(!selections.length)return toast('Enter at least one quantity to return');
+ const invalid=[...document.querySelectorAll('[data-return-qty]')].find(x=>!x.checkValidity());
+ if(invalid){invalid.reportValidity();return}
+ const amount=preview();if(!(amount>0))return toast('Refund amount must be greater than zero');
+ const method=$('method').value,reference=$('reference').value.trim(),reason=$('reason').value,notes=$('notes').value.trim(),restock=$('restock').checked;
+ if((method==='M-Pesa'||method==='Bank')&&!reference)return toast('Enter the refund transaction or bank reference');
+ if(!confirm('Confirm refund of KSh '+money(amount)+' for invoice '+s.id+'? This will be recorded in Firebase and cannot be deleted.'))return;
+ const btn=$('processReturn');saveBusy=true;btn.disabled=true;btn.textContent='Saving refund…';$('formStatus').textContent='Saving refund and stock movement together…';
+ const refundRef=doc(collection(db,'refunds')),saleRef=doc(db,'sales',s.id),createdBy=auth.currentUser?.email||localStorage.getItem('goldbizna_username')||localStorage.getItem('username')||'User';
+ const generatedAt=new Date(),refundId='RET-'+generatedAt.getFullYear()+String(generatedAt.getMonth()+1).padStart(2,'0')+String(generatedAt.getDate()).padStart(2,'0')+'-'+generatedAt.getTime().toString().slice(-7);
+ try{
+  await runTransaction(db,async tx=>{
+   const saleSnap=await tx.get(saleRef);if(!saleSnap.exists())throw new Error('Original invoice was not found in Firebase.');
+   const fresh=saleSnap.data();
+   if(isCredit(fresh))throw new Error('Credit invoices must be handled through Credit & Debts.');
+   if(fresh.refundStatus==='REFUNDED')throw new Error('This invoice has already been fully refunded.');
+   const selected=selections.map(x=>{
+    const item=fresh.items?.[x.index];if(!item)throw new Error('A sale item was not found. Refresh this page.');
+    const sold=Number(item.qty||0),already=Number(fresh.refundedQtyByLine?.[String(x.index)]||0),remaining=Math.max(0,sold-already);
+    if(!Number.isFinite(x.qty)||x.qty<=0||x.qty>remaining+.000001)throw new Error('Return quantity exceeds the remaining quantity for '+(item.name||'an item')+'. Refresh and try again.');
+    return {index:x.index,item,quantity:x.qty,amount:lineRefund(item,x.qty),cost:Number(item.costPrice||0)*x.qty,profit:sold>0?lineNetProfit(item)/sold*x.qty:0};
+   });
+   const previous=Number(fresh.refundedAmount||0),remainingValue=Math.max(0,Number(fresh.total||0)-previous);
+   const freshAmount=Math.min(selected.reduce((n,x)=>n+x.amount,0),remainingValue);
+   if(!(freshAmount>0))throw new Error('No refundable value remains on this invoice.');
+   if(Math.abs(freshAmount-amount)>.02)throw new Error('The invoice refund total changed. Refresh the page and review the new amount.');
+   const productTotals=new Map();
+   if(restock){
+    selected.forEach(x=>{
+     const productId=String(x.item.productId||'');
+     if(!productId)throw new Error('Cannot restock '+(x.item.name||'an item')+' because its original product link is missing. Untick Restock returned items or contact a manager.');
+     productTotals.set(productId,(productTotals.get(productId)||0)+x.quantity);
+    });
+   }
+   const productRefs=[...productTotals.keys()].map(id=>[id,doc(db,'inventory',id)]);
+   const productSnaps=await Promise.all(productRefs.map(([,ref])=>tx.get(ref)));
+   const nextQty={...(fresh.refundedQtyByLine||{})};
+   selected.forEach(x=>nextQty[String(x.index)]=Number(nextQty[String(x.index)]||0)+x.quantity);
+   let newAmount=Math.min(Number(fresh.total||0),previous+freshAmount);
+   const fullyReturned=(fresh.items||[]).every((item,i)=>Number(nextQty[String(i)]||0)>=Number(item.qty||0)-.000001);
+   const fullByValue=newAmount>=Number(fresh.total||0)-.009;
+   const newCost=Number(fresh.refundedCost||0)+selected.reduce((n,x)=>n+x.cost,0);
+   const newProfit=Number(fresh.refundedProfit||0)+selected.reduce((n,x)=>n+x.profit,0);
+   const refundItems=selected.map(x=>({lineIndex:x.index,productId:x.item.productId||'',productName:x.item.name||'Product',sku:x.item.sku||'',quantity:x.quantity,unitPrice:Number(x.item.price||0),refundAmount:x.amount,unitCost:Number(x.item.costPrice||0),restocked:restock}));
+   const record={...(fresh.companyId?{companyId:fresh.companyId}:companyId?{companyId}:{}),id:refundId,saleId:s.id,invoiceNo:s.id,customerName:fresh.customerName||'Walk-in Customer',mobile:fresh.mobile||'',date:generatedAt.toISOString(),amount:freshAmount,method,reference,reason,notes,restocked:restock,items:refundItems,originalPaymentMethod:fresh.paymentMethod||'',createdBy,createdAt:serverTimestamp()};
+   productRefs.forEach(([id,ref],i)=>{
+    const snap=productSnaps[i];if(!snap.exists())throw new Error('Inventory item '+id+' no longer exists. Return was not saved.');
+    const current=Number(snap.data().stock??snap.data().quantity??snap.data().qty??0);
+    if(!Number.isFinite(current)||current<0)throw new Error('Inventory quantity is invalid for '+id+'.');
+    tx.update(ref,{stock:current+productTotals.get(id),updatedAt:serverTimestamp(),lastReturnAt:serverTimestamp()});
+   });
+   const movementRefs=selected.map(()=>doc(collection(db,'stockMovements')));
+   selected.forEach((x,i)=>{
+    const before=productRefs.find(([id])=>id===String(x.item.productId||''))?Number(productSnaps[productRefs.findIndex(([id])=>id===String(x.item.productId||''))].data().stock??productSnaps[productRefs.findIndex(([id])=>id===String(x.item.productId||''))].data().quantity??0):0;
+    const priorSame=selected.slice(0,i).filter(y=>String(y.item.productId||'')===String(x.item.productId||'')).reduce((n,y)=>n+y.quantity,0);
+    const after=restock?before+priorSame+x.quantity:before;
+    tx.set(movementRefs[i],{...(fresh.companyId?{companyId:fresh.companyId}:companyId?{companyId}:{}),type:restock?'CUSTOMER_RETURN':'CUSTOMER_RETURN_NOT_RESTOCKED',productId:x.item.productId||'',productName:x.item.name||'Product',quantity:restock?x.quantity:0,quantityBefore:before+priorSame,quantityAfter:after,unitCost:Number(x.item.costPrice||0),totalCost:x.cost,saleId:s.id,invoiceNo:s.id,refundId,reason,createdAt:serverTimestamp(),movementDate:[generatedAt.getFullYear(),String(generatedAt.getMonth()+1).padStart(2,'0'),String(generatedAt.getDate()).padStart(2,'0')].join('-')});
+   });
+   tx.set(refundRef,record);
+   tx.update(saleRef,{refundedAmount:newAmount,refundedCost:newCost,refundedProfit:newProfit,refundedQtyByLine:nextQty,refundCount:Number(fresh.refundCount||0)+1,refundStatus:fullyReturned||fullByValue?'REFUNDED':'PARTIALLY_REFUNDED',lastRefundAt:serverTimestamp()});
+  });
+  $('formStatus').textContent='Refund '+refundId+' saved successfully to Firebase.';
+  $('notes').value='';$('reference').value='';
+  toast('Refund recorded • '+refundId);
+  $('returnPanel').style.display='none';selectedSaleId='';$('saleSearch').value='';$('saleResults').innerHTML='<div class="empty">Search for another paid invoice.</div>';
+ }catch(e){console.error('Refund transaction failed:',e);$('formStatus').textContent='Refund was not saved: '+(e.message||e.code||'Firebase error');$('formStatus').classList.add('error');toast('Refund not saved: '+(e.message||e.code||'error'))}
+ finally{saveBusy=false;btn.disabled=false;btn.textContent='Confirm & Record Refund'}
+}
+$('saleSearch').addEventListener('input',renderSaleResults);
+$('saleResults').addEventListener('click',e=>{const b=e.target.closest('[data-sale]');if(!b)return;selectedSaleId=b.dataset.sale;renderSelected();});
+$('returnItems').addEventListener('input',e=>{if(e.target.matches('[data-return-qty]'))preview()});
+$('method').addEventListener('change',()=>{$('reference').placeholder=$('method').value==='Cash'?'Optional cash reference':'Transaction or bank reference (required)'});
+$('historySearch').addEventListener('input',renderHistory);
+$('processReturn').addEventListener('click',processReturn);
+$('cancelReturn').onclick=()=>{selectedSaleId='';$('returnPanel').style.display='none'};
+onSnapshot(scoped('sales'),snap=>{sales=snap.docs.map(d=>({...d.data(),id:d.id}));sales.sort((a,b)=>(dateValue(b.date)?.getTime()||0)-(dateValue(a.date)?.getTime()||0));salesReady=true;$('cloudStatus').textContent='Connected to Firebase sales • '+sales.length+' invoices';renderSaleResults();renderHistory();},err=>{$('cloudStatus').textContent='Firebase sales unavailable: '+(err.code||err.message);$('cloudStatus').classList.add('error');salesReady=true;renderSaleResults()});
+onSnapshot(scoped('refunds'),snap=>{refunds=snap.docs.map(d=>({...d.data(),id:d.id}));refundsReady=true;renderHistory()},err=>{$('refundRows').innerHTML='<tr><td colspan="9" class="empty">Refund history unavailable. Check Firestore rules: '+esc(err.code||err.message)+'</td></tr>';refundsReady=true;renderHistory()});
+</script>
+<script src="app-nav.js" defer></script>
+<script src="./controllers/health-watchdog.js" defer></script>
+</body>
+</html>

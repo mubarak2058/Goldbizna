@@ -6,11 +6,13 @@ $("f").onsubmit=async e=>{
  if($("go").disabled)return;
  $("go").disabled=true;$("go").textContent="SIGNING IN…";
  try{
+  try{sessionStorage.setItem("mt_signin_in_progress_v1","1");}catch(_){}
   const credential=await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);
   try{localStorage.setItem("mt_auth_last_activity_v1:"+credential.user.uid,String(Date.now()));}catch(_){}
-  try{sessionStorage.removeItem("mt_session_expired_v1");}catch(_){}
+  try{sessionStorage.removeItem("mt_session_expired_v1");sessionStorage.removeItem("mt_signin_in_progress_v1");}catch(_){}
   location.replace("./index.html");
  }catch(x){
+  try{sessionStorage.removeItem("mt_signin_in_progress_v1");}catch(_){}
   say(x.code==="auth/invalid-credential"||x.code==="auth/wrong-password"?"Email or password is incorrect.":x.message||x.code);
   $("go").disabled=false;$("go").textContent="SIGN IN SECURELY";
  }

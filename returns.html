@@ -159,8 +159,8 @@ async function processReturn(){
  if((method==='M-Pesa'||method==='Bank')&&!reference)return toast('Enter the refund transaction or bank reference');
  if(!confirm('Confirm refund of KSh '+money(amount)+' for invoice '+s.id+'? This will be recorded in Firebase and cannot be deleted.'))return;
  const btn=$('processReturn');saveBusy=true;btn.disabled=true;btn.textContent='Saving refund…';$('formStatus').textContent='Saving refund and stock movement together…';
- const refundRef=doc(collection(db,'refunds')),saleRef=doc(db,'sales',s.id),createdBy=auth.currentUser?.email||localStorage.getItem('goldbizna_username')||localStorage.getItem('username')||'User';
- const generatedAt=new Date(),refundId='RET-'+generatedAt.getFullYear()+String(generatedAt.getMonth()+1).padStart(2,'0')+String(generatedAt.getDate()).padStart(2,'0')+'-'+generatedAt.getTime().toString().slice(-7);
+ const generatedAt=new Date(),refundId='RET-'+generatedAt.getFullYear()+String(generatedAt.getMonth()+1).padStart(2,'0')+String(generatedAt.getDate()).padStart(2,'0')+'-'+generatedAt.getTime().toString().slice(-7)+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
+ const refundRef=doc(db,'refunds',refundId),saleRef=doc(db,'sales',s.id),createdBy=auth.currentUser?.email||localStorage.getItem('goldbizna_username')||localStorage.getItem('username')||'User';
  try{
   await runTransaction(db,async tx=>{
    const saleSnap=await tx.get(saleRef);if(!saleSnap.exists())throw new Error('Original invoice was not found in Firebase.');

@@ -62,6 +62,25 @@ service cloud.firestore {
       );
     }
 
+    function managerForRecord(data) {
+      return platformOwner() || (
+        "companyId" in data
+        && data.companyId is string
+        && companyManager(data.companyId)
+      );
+    }
+
+    function isCreditSale(data) {
+      return data.status == "CREDIT" || data.paymentMethod == "Credit";
+    }
+
+    function creditReturnApprovalAfter(requestId, saleId) {
+      return existsAfter(/databases/$(database)/documents/creditReturnRequests/$(requestId))
+        && getAfter(/databases/$(database)/documents/creditReturnRequests/$(requestId)).data.status == "APPROVED"
+        && getAfter(/databases/$(database)/documents/creditReturnRequests/$(requestId)).data.saleId == saleId
+        && getAfter(/databases/$(database)/documents/creditReturnRequests/$(requestId)).data.approvedBy == request.auth.uid;
+    }
+
     // LEGACY SINGLE-COMPANY DATA:
     // These root collections are still used by the existing MABROUK POS pages.
     // They remain authenticated-user accessible during migration so current
@@ -84,12 +103,35 @@ service cloud.firestore {
     }
 
     match /stockMovements/{movementId} {
-      allow read, create: if signedIn();
+      allow read: if signedIn();
+      allow create: if signedIn() && (
+        request.resource.data.type != "CREDIT_CUSTOMER_RETURN"
+        || (
+          managerForRecord(request.resource.data)
+          && "refundRequestId" in request.resource.data
+          && creditReturnApprovalAfter(request.resource.data.refundRequestId, request.resource.data.saleId)
+        )
+      );
       allow update, delete: if false; // Stock movement history is append-only.
     }
 
     match /sales/{saleId} {
-      allow read, create, update: if signedIn();
+      allow read, create: if signedIn();
+      allow update: if signedIn() && (
+        (!isCreditSale(resource.data) && !isCreditSale(request.resource.data))
+        || (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            "status", "paymentMethod", "refundedAmount", "refundedCost",
+            "refundedProfit", "refundedQtyByLine", "refundCount",
+            "refundStatus", "lastRefundAt", "lastCreditReturnRequestId"
+          ])
+        )
+        || (
+          managerForRecord(resource.data)
+          && "lastCreditReturnRequestId" in request.resource.data
+          && creditReturnApprovalAfter(request.resource.data.lastCreditReturnRequestId, saleId)
+        )
+      );
       allow delete: if false; // Sales are retained; correct them with audited returns, not deletion.
     }
 
@@ -101,15 +143,52 @@ service cloud.firestore {
       allow read, create, update, delete: if signedIn();
     }
     match /debts/{debtId} {
-      allow read, create, update, delete: if signedIn();
+      allow read, create, delete: if signedIn();
+      allow update: if signedIn() && (
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(["lastCreditReturnRequestId"])
+        || (
+          managerForRecord(resource.data)
+          && "lastCreditReturnRequestId" in request.resource.data
+          && creditReturnApprovalAfter(
+            request.resource.data.lastCreditReturnRequestId,
+            resource.data.saleId is string ? resource.data.saleId : debtId
+          )
+        )
+      );
     }
     match /debtPayments/{paymentId} {
       allow read, create, update, delete: if signedIn();
     }
 
     match /refunds/{refundId} {
-      allow read, create: if signedIn();
+      allow read: if signedIn();
+      allow create: if signedIn() && (
+        !("creditReturnRequestId" in request.resource.data)
+        || (
+          managerForRecord(request.resource.data)
+          && creditReturnApprovalAfter(request.resource.data.creditReturnRequestId, request.resource.data.saleId)
+        )
+      );
       allow update, delete: if false; // Refund audit records are append-only.
+    }
+
+    match /creditReturnRequests/{requestId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.status == "PENDING"
+        && request.resource.data.requestedBy == request.auth.uid
+        && request.resource.data.saleId is string
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0;
+      allow update: if managerForRecord(resource.data)
+        && resource.data.status == "PENDING"
+        && request.resource.data.status == "APPROVED"
+        && request.resource.data.approvedBy == request.auth.uid
+        && request.resource.data.saleId == resource.data.saleId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "status", "approvedBy", "approvedAt", "processedAt", "refundId"
+        ]);
+      allow delete: if false;
     }
     match /savings/{recordId} {
       allow read, create, update, delete: if signedIn();

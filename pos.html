@@ -216,7 +216,25 @@ function updateReceiptCelebration(s){
  if(!event){el.style.display='none';el.textContent='';return}
  const when=event.daysAway===0?'Today':event.daysAway===1?'Tomorrow':'In '+event.daysAway+' days';
  const dateText=new Intl.DateTimeFormat('en-KE',{day:'numeric',month:'short',year:'numeric'}).format(event.date);
- el.textContent=event.daysAway===0?'🌙 Today: '+event.name+' — '+dateText+' (Hijri date; subject to local moon sighting).':'🌙 Upcoming: '+event.name+' — '+when+' ('+dateText+'). Islamic date is approximate and may vary with local moon sighting.';
+ const lines=[];
+ lines.push(event.daysAway===0?'🌙 Today: '+event.name+' — '+dateText:'🌙 Upcoming: '+event.name+' — '+when+' ('+dateText+')');
+ // Ramadan heads-up: show on every receipt during the 60 days before its expected start.
+ try{
+  const base=new Date(s?.date?new Date(s.date):new Date());base.setHours(12,0,0,0);
+  for(let offset=0;offset<=370;offset++){
+   const d=new Date(base);d.setDate(base.getDate()+offset);
+   const parts=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric'}).formatToParts(d);
+   if(Number(parts.find(p=>p.type==='day')?.value)===1&&Number(parts.find(p=>p.type==='month')?.value)===9){
+    if(offset<=60){
+     const ramadanDate=new Intl.DateTimeFormat('en-KE',{day:'numeric',month:'short',year:'numeric'}).format(d);
+     lines.push(offset===0?'🌙 Ramadan Mubarak! Ramadan is expected to begin today.':'🌙 Ramadan is approaching! Expected in '+offset+' days, around '+ramadanDate+'.');
+    }
+    break;
+   }
+  }
+ }catch(error){console.warn('Could not calculate Ramadan date:',error)}
+ lines.push('Hijri dates are estimates and may vary with local moon sighting.');
+ el.textContent=lines.join(' • ');
  el.style.display='block';
 }
 function showReceipt(s){document.querySelector(".receiptLogo").textContent=activeCompanyBranding.displayName;document.querySelector(".receiptSub").textContent=(activeCompanyBranding.displayName+" POS").toUpperCase();document.querySelector(".receiptThanks").textContent="Thank you for shopping with "+activeCompanyBranding.displayName+"!";updateReceiptCelebration(s);$('rNo').textContent=s.id;document.querySelector('.receiptStamp').textContent=s.status==='CREDIT'?'CREDIT':'PAID';$('rCustomer').textContent=s.customerName;$('rServed').textContent=s.servedBy;$('rDate').textContent=new Date(s.date).toLocaleString();$('rCustomerPin').textContent=s.customerPin||'—';$('rMobile').textContent=s.mobile||s.mpesaPhone||'—';$('rCustomerType').textContent=s.customerType||'WALK-IN';$('rTillNo').textContent=s.tillNo||'TILL 1';$('rCompanyPin').textContent=s.companyPin||'—';$('rMethod').textContent=s.paymentMethod;$('rMethod2').textContent=s.paymentMethod;$('rTotal').textContent=money(s.total);$('rSubtotal').textContent='KSh '+money(s.subtotal);$('rDiscount').textContent='KSh '+money(s.discount);$('rReceived').textContent='KSh '+money(s.received??s.total);$('rChange').textContent='KSh '+money(s.change||0);$('rRetained').textContent='KSh '+money(s.cashRetained??Math.max(0,Number(s.received??s.total)-Number(s.change||0)));$('changeLine').style.display=Number(s.change||0)>0?'flex':'none';$('rProfit').textContent='KSh '+money(s.grossProfit);$('dueLine').style.display=s.status==='CREDIT'?'flex':'none';$('rDue').textContent='KSh '+money(s.due);$('rCount').textContent=s.items.reduce((a,x)=>a+Number(x.qty||0),0);$('rItems').innerHTML=s.items.map(x=>`<div class="receiptItem"><div><div class="itemName">${esc(x.name)}</div><div class="itemUom">${esc(x.uom||'PC')}</div></div><div class="center">${x.qty}</div><div class="right">${money(x.price)}</div><div class="right">${money(x.qty*x.price)}</div></div>`).join('');$('mpesaRow').style.display=s.paymentMethod==='M-Pesa'?'block':'none';$('rMpesa').textContent=s.mpesaCode?(s.mpesaCode+' · '+(s.mpesaPhone||'')):s.mpesaPhone||'Payment confirmed';$('receiptOverlay').style.display='none';document.body.style.overflow=''}

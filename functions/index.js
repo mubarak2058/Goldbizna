@@ -518,6 +518,119 @@ export const createCompanyInvitation = onCall(async (request) => {
 });
 
 
+
+// Creates a staff account membership directly (no invitation record or manual links).
+// The browser creates the Auth identity in a secondary Firebase Auth instance and
+// sends Firebase's verification/password-setup emails automatically. This callable
+// only validates that identity and assigns company-scoped permissions.
+export const createCompanyEmployee = onCall(async (request) => {
+  requirePlatformOwner(request);
+  const companyId = cleanText(request.data?.companyId, 128);
+  const email = cleanText(request.data?.email, 160).toLowerCase();
+  const role = cleanText(request.data?.role, 40);
+  const authUid = cleanText(request.data?.authUid, 128);
+
+  if (!companyId || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+      !["company_admin", "manager", "staff", "viewer"].includes(role)) {
+    throw new HttpsError("invalid-argument", "Choose an active company, enter a valid employee email and select a role.");
+  }
+
+  const companyRef = db.collection("companies").doc(companyId);
+  const adminAuth = getAuth();
+  let employee;
+  try {
+    employee = authUid
+      ? await adminAuth.getUser(authUid)
+      : await adminAuth.getUserByEmail(email);
+  } catch (error) {
+    if (error.code === "auth/user-not-found") {
+      throw new HttpsError("not-found", "The employee Firebase account was not found. Create the account first.");
+    }
+    throw new HttpsError("internal", "Firebase could not verify the employee account.");
+  }
+
+  if ((employee.email || "").toLowerCase() !== email) {
+    throw new HttpsError("permission-denied", "The employee account email does not match the requested email.");
+  }
+  if (employee.disabled) {
+    throw new HttpsError("failed-precondition", "This Firebase account is disabled. Review it before assigning company access.");
+  }
+  if (employee.uid === PLATFORM_OWNER_UID) {
+    throw new HttpsError("failed-precondition", "The platform owner account cannot be added as an employee.");
+  }
+  // Existing accounts may be attached only after their email address is verified.
+  if (!authUid && employee.emailVerified !== true) {
+    throw new HttpsError("failed-precondition", "This email already has an unverified Firebase account. The account was not changed. Verify it first, then try again.");
+  }
+
+  const memberRef = db.collection("companyMemberships").doc(employee.uid + "_" + companyId);
+  const legacyInviteRef = db.collection("companyMemberships").doc(email + "_" + companyId);
+  let alreadyAssigned = false;
+
+  await db.runTransaction(async (tx) => {
+    const [companySnap, memberSnap, legacyInviteSnap] = await Promise.all([
+      tx.get(companyRef), tx.get(memberRef), tx.get(legacyInviteRef)
+    ]);
+    if (!companySnap.exists) throw new HttpsError("not-found", "Company not found.");
+    if (companySnap.data().status !== "active") {
+      throw new HttpsError("failed-precondition", "Activate this company before creating employee accounts.");
+    }
+
+    if (memberSnap.exists) {
+      const existing = memberSnap.data();
+      if (existing.uid === employee.uid && existing.email === email && existing.status === "active") {
+        alreadyAssigned = true;
+        return;
+      }
+      throw new HttpsError("already-exists", "This employee already has a membership in the selected company.");
+    }
+
+    tx.create(memberRef, {
+      uid: employee.uid,
+      companyId,
+      companyName: cleanText(companySnap.data().name, 80),
+      email,
+      role,
+      status: "active",
+      permissions: defaultModulePermissions(role),
+      createdAt: FieldValue.serverTimestamp(),
+      createdBy: request.auth.uid,
+      updatedAt: FieldValue.serverTimestamp()
+    });
+
+    // Convert an older placeholder invitation if one exists; never delete its audit trail.
+    if (legacyInviteSnap.exists && legacyInviteSnap.data().status === "invitation_pending") {
+      tx.update(legacyInviteRef, {
+        status: "converted_to_employee",
+        convertedToUid: employee.uid,
+        convertedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      });
+    }
+
+    tx.create(db.collection("platformAuditLogs").doc(), {
+      action: "membership.employee_created",
+      companyId,
+      email,
+      role,
+      employeeUid: employee.uid,
+      actorUid: request.auth.uid,
+      createdAt: FieldValue.serverTimestamp()
+    });
+  });
+
+  return {
+    companyId,
+    email,
+    uid: employee.uid,
+    role,
+    status: "active",
+    emailVerified: employee.emailVerified === true,
+    alreadyAssigned
+  };
+});
+
+
 // Live staff presence. The browser sends a heartbeat every 30 seconds;
 // sessions older than 90 seconds are treated as offline.
 export const updateStaffPresence = onCall(async (request) => {

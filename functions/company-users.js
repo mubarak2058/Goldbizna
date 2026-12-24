@@ -91,7 +91,7 @@ export const listCompanyStaff = onCall(async request => {
     db.collection("companyMemberships").where("companyId", "==", companyId).limit(300).get()
   ]);
   if (!company.exists) throw new HttpsError("not-found", "Company not found.");
-  return { companyId, companyName: clean(company.data().name, 100), users: memberships.docs.map(publicMembership) };
+  return { companyId, companyName: clean(company.data().name, 100), users: memberships.docs.map(publicMembership).filter(user => user.status !== "accepted") };
 });
 
 export const inviteCompanyStaff = onCall(async request => {

@@ -39,17 +39,16 @@ input,select{width:100%;padding:12px;border:1px solid #dfc4c9;border-radius:8px;
  <div class="stat"><span>Pending invitations</span><strong id="pendingCount">—</strong></div>
 </section>
 <section class="panel">
- <h2>Invite a staff member</h2>
+ <h2>Create an employee account</h2>
  <form id="inviteForm">
   <div class="formgrid">
    <div class="field"><label for="company">Company *</label><select id="company" required><option value="">Loading companies…</option></select></div>
    <div class="field"><label for="email">Staff email *</label><input id="email" type="email" required maxlength="160" placeholder="staff@example.com"></div>
    <div class="field"><label for="role">Access role *</label><select id="role" required><option value="staff">Staff — daily assigned work</option><option value="manager">Manager — supervise operations</option><option value="viewer">Viewer — read-only access</option><option value="company_admin">Company administrator — manage company users</option></select></div>
   </div>
-  <div class="actions"><button class="primary" id="inviteBtn" type="submit">Create staff invitation</button><button type="reset">Clear</button><button type="button" id="refreshBtn">Refresh directory</button></div>
+  <div class="actions"><button class="primary" id="inviteBtn" type="submit">Create employee account</button><button type="reset">Clear</button><button type="button" id="refreshBtn">Refresh directory</button></div>
  </form>
- <p class="hint">Creates a Firebase Authentication account when needed and a pending company invitation. Firebase setup links are shown below for you to share privately with the invited staff member. Email delivery is not configured automatically yet. Never share an owner's password.</p>
- <div id="setupLinks" class="notice hidden" style="overflow-wrap:anywhere"><strong>Private staff setup links</strong><div id="setupLinkItems"></div><p class="hint">Send both links only to the invited email owner. The staff member should set a password, verify their email, then sign in and accept the company invitation. Treat these links like temporary credentials.</p></div>
+ <p class="hint">Creates the employee login directly, assigns the selected company and role immediately, and sends Firebase verification and password-setup emails automatically. No invitation links to copy or forward. Existing Firebase accounts and their credentials are not overwritten.</p>
 </section>
 <section class="panel">
  <h2>Staff directory</h2>
@@ -59,12 +58,37 @@ input,select{width:100%;padding:12px;border:1px solid #dfc4c9;border-radius:8px;
 </section>
 </main>
 <script type="module">
-import {auth} from "./firebase.js";
-import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import {auth, firebaseConfig} from "./firebase.js";
+import {getApps, initializeApp} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+import {
+  onAuthStateChanged, getAuth, setPersistence, inMemoryPersistence,
+  createUserWithEmailAndPassword, sendEmailVerification,
+  sendPasswordResetEmail, signOut, deleteUser
+} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
 const $=id=>document.getElementById(id);
 const functions=getFunctions(undefined,"us-central1");
 const OWNER_UID="nJWEZWpWwNSeGyTUymh1e2uyhes1";
+const EMPLOYEE_APP_NAME="mabrouk-employee-creator";
+const employeeApp=getApps().find(app=>app.name===EMPLOYEE_APP_NAME)||initializeApp(firebaseConfig,EMPLOYEE_APP_NAME);
+const employeeAuth=getAuth(employeeApp);
+const actionCodeSettings={
+  url:"https://mubarak2058.github.io/Goldbizna/login.html",
+  handleCodeInApp:false
+};
+let employeePersistenceReady=false;
+async function prepareEmployeeAuth(){
+  if(!employeePersistenceReady){
+    await setPersistence(employeeAuth,inMemoryPersistence);
+    employeePersistenceReady=true;
+  }
+  if(employeeAuth.currentUser) await signOut(employeeAuth);
+}
+function temporaryPassword(){
+  const bytes=new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+}
 let ownerReady=false,busy=false,companies=[],memberships=[];
 const call=name=>httpsCallable(functions,name);
 function say(msg,type=""){const n=$("notice");n.textContent=msg;n.className="notice"+(type?" "+type:"");}
@@ -77,23 +101,6 @@ function fillCompanies(){
  if(companies.some(c=>c.id===current&&c.status==="active"))select.value=current;
  else {const active=companies.filter(c=>c.status==="active");if(active.length===1)select.value=active[0].id;}
  $("companyCount").textContent=companies.filter(c=>c.status==="active").length;
-}
-function showSetupLinks(data){
- const panel=$("setupLinks"),items=$("setupLinkItems");
- items.replaceChildren();
- const links=[
-  ["Set or reset password",data.passwordSetupLink],
-  ["Verify email address",data.emailVerificationLink]
- ].filter(item=>item[1]);
- if(!links.length){panel.classList.add("hidden");return;}
- links.forEach(([label,url])=>{
-  const wrap=document.createElement("div");wrap.style.marginTop="10px";
-  const title=document.createElement("strong");title.textContent=label;
-  const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open secure link";link.style.display="block";link.style.margin="6px 0";link.style.color="#c90024";link.style.overflowWrap="anywhere";
-  const copy=document.createElement("button");copy.type="button";copy.textContent="Copy link";copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);say(label+" copied. Share it privately with the invited staff member.","good");}catch(_){say("Copy is unavailable in this browser. Open the link and copy it from the address bar.","bad");}};
-  wrap.append(title,link,copy);items.append(wrap);
- });
- panel.classList.remove("hidden");
 }
 function render(){
  const term=$("search").value.trim().toLowerCase(),status=$("filter").value;
@@ -163,16 +170,65 @@ async function loadAll(){
 $("inviteForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!ownerReady||busy)return;
  const payload={companyId:$("company").value,email:$("email").value.trim().toLowerCase(),role:$("role").value};
- if(!payload.companyId||!payload.email){say("Choose a company and enter a valid staff email.","bad");return;}
- if(!confirm("Create a pending invitation for "+payload.email+"?"))return;
- busy=true;$("inviteBtn").disabled=true;$("inviteBtn").textContent="Creating invitation…";
+ const selectedCompany=companies.find(company=>company.id===payload.companyId);
+ if(!payload.companyId||!payload.email){say("Choose a company and enter a valid employee email.","bad");return;}
+ if(!selectedCompany||selectedCompany.status!=="active"){say("The selected company is not active. Activate the company before creating employee accounts.","bad");return;}
+ if(!confirm("Create an employee account for "+payload.email+" in "+(selectedCompany.name||"the selected company")+"? Firebase will automatically email verification and password-setup instructions."))return;
+ busy=true;$("inviteBtn").disabled=true;$("inviteBtn").textContent="Creating employee…";
+ let newAuthAccount=false,provisioned=false;
  try{
-  const result=await timeout(call("createCompanyInvitation")(payload));
-  showSetupLinks(result.data||{});
-  say("Firebase account and pending invitation prepared for "+(result.data?.email||payload.email)+". Share the private setup links shown below with that staff member.","good");
+  await timeout(prepareEmployeeAuth(),15000);
+  let employeeCredential=null;
+  try{
+   employeeCredential=await timeout(createUserWithEmailAndPassword(employeeAuth,payload.email,temporaryPassword()),30000);
+   newAuthAccount=true;
+  }catch(authError){
+   if(authError.code!=="auth/email-already-in-use")throw authError;
+   // An existing verified account can be attached without replacing its password.
+   const linked=await timeout(call("createCompanyEmployee")({
+    companyId:payload.companyId,email:payload.email,role:payload.role
+   }),45000);
+   provisioned=true;
+   await timeout(sendPasswordResetEmail(auth,payload.email,actionCodeSettings),30000);
+   say("Existing verified Firebase account connected to "+(selectedCompany.name||"the company")+". A password-setup email has been sent. Its existing account and records were preserved.","good");
+   $("inviteForm").reset();fillCompanies();await loadAll();
+   return;
+  }
+
+  const result=await timeout(call("createCompanyEmployee")({
+   companyId:payload.companyId,email:payload.email,role:payload.role,authUid:employeeCredential.user.uid
+  }),45000);
+  provisioned=true;
+
+  const emailResults=await Promise.allSettled([
+   sendEmailVerification(employeeCredential.user,actionCodeSettings),
+   sendPasswordResetEmail(employeeAuth,payload.email,actionCodeSettings)
+  ]);
+  try{await signOut(employeeAuth);}catch(_){}
+  const verificationSent=emailResults[0].status==="fulfilled";
+  const passwordSent=emailResults[1].status==="fulfilled";
+  if(verificationSent&&passwordSent){
+   say("Employee account created and assigned to "+(selectedCompany.name||"the company")+" as "+payload.role+". Firebase has automatically sent the verification email and password-setup email. No invitation link is required.","good");
+  }else{
+   const failed=[];
+   if(!verificationSent)failed.push("verification email");
+   if(!passwordSent)failed.push("password-setup email");
+   say("Employee account and company access were created, but Firebase could not send the "+failed.join(" and ")+". Resolve Firebase Auth email delivery/quota, then resend the missing email.","bad");
+  }
   $("inviteForm").reset();fillCompanies();await loadAll();
- }catch(e){say("Invitation failed: "+(e.message||e.code||"Check Firebase Functions deployment and company status."),"bad");}
- finally{busy=false;$("inviteBtn").disabled=!ownerReady;$("inviteBtn").textContent="Create staff invitation";}
+ }catch(error){
+  // Only remove a newly created Auth account on a definite backend rejection.
+  // Keep it on network errors because the server may have completed its write.
+  const code=String(error?.code||"");
+  const definiteFailure=["functions/permission-denied","functions/invalid-argument","functions/not-found","functions/failed-precondition","functions/already-exists"].includes(code);
+  if(newAuthAccount&&!provisioned&&definiteFailure&&employeeAuth.currentUser){
+   try{await deleteUser(employeeAuth.currentUser);}catch(_){}
+   try{await signOut(employeeAuth);}catch(_){}
+  }
+  say("Employee creation failed: "+(error.message||error.code||"Check the company status and Firebase Functions deployment."),"bad");
+ }finally{
+  busy=false;$("inviteBtn").disabled=!ownerReady;$("inviteBtn").textContent="Create employee account";
+ }
 });
 async function updateMembership(user,role,status){
  if(!ownerReady||busy)return;

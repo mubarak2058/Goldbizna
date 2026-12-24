@@ -22,7 +22,14 @@ service cloud.firestore {
     function activeMember(companyId) {
       return signedIn()
         && exists(membershipPath(companyId))
-        && get(membershipPath(companyId)).data.status == "active";
+        && get(membershipPath(companyId)).data.status == "active"
+        // New employee accounts receive company data access only after email verification.
+        // Older memberships without this flag retain their existing behavior.
+        && (
+          !("requireEmailVerification" in get(membershipPath(companyId)).data)
+          || get(membershipPath(companyId)).data.requireEmailVerification != true
+          || request.auth.token.email_verified == true
+        );
     }
 
     function roleDefaultPermission(role, actionName) {

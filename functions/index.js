@@ -519,6 +519,7 @@ export const createCompanyInvitation = onCall(async (request) => {
 
 
 
+// Deployment note: this callable is deployed separately from the static GitHub Pages app.
 // Creates a staff account membership directly (no invitation record or manual links).
 // The browser creates the Auth identity in a secondary Firebase Auth instance and
 // sends Firebase's verification/password-setup emails automatically. This callable

@@ -592,6 +592,7 @@ export const createCompanyEmployee = onCall(async (request) => {
       email,
       role,
       status: "active",
+      requireEmailVerification: true,
       permissions: defaultModulePermissions(role),
       createdAt: FieldValue.serverTimestamp(),
       createdBy: request.auth.uid,

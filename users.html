@@ -189,6 +189,11 @@ $("inviteForm").addEventListener("submit",async e=>{
     companyId:payload.companyId,email:payload.email,role:payload.role
    }),45000);
    provisioned=true;
+   if(linked.data?.alreadyAssigned){
+    say("This verified Firebase account is already active in "+(selectedCompany.name||"the company")+". No account, password or membership was changed.","good");
+    $("inviteForm").reset();fillCompanies();await loadAll();
+    return;
+   }
    await timeout(sendPasswordResetEmail(auth,payload.email,actionCodeSettings),30000);
    say("Existing verified Firebase account connected to "+(selectedCompany.name||"the company")+". A password-setup email has been sent. Its existing account and records were preserved.","good");
    $("inviteForm").reset();fillCompanies();await loadAll();

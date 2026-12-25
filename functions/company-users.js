@@ -33,6 +33,10 @@ function defaults(role) {
 }
 async function accessFor(uid, companyId) {
   if (uid === OWNER_UID) return { owner: true, role: "platform_owner" };
+  const company = await db.collection("companies").doc(companyId).get();
+  if (!company.exists || company.data().status !== "active") {
+    throw new HttpsError("failed-precondition", "This company workspace is not active.");
+  }
   const snap = await db.collection("companyMemberships").doc(uid + "_" + companyId).get();
   if (!snap.exists || snap.data().status !== "active") {
     throw new HttpsError("permission-denied", "You do not have active access to this company.");

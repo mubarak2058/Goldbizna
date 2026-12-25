@@ -34,7 +34,8 @@ input,select{width:100%;padding:11px;border:1px solid #dcd6d8;border-radius:8px;
 <body>
 <header><div><div class="brand">MABROUK TRADER'S · USERS & ROLES</div><div class="sub">Company-scoped employee access control</div></div><div class="sub" id="sessionState">Checking secure session…</div></header>
 <main>
-<section class="intro"><h1>Staff & User Management</h1><p>Give every employee a separate login, assign a role and control exactly what they can view or change inside the selected company.</p></section>
+<section class="intro"><h1>Staff & User Management</h1><p>Give every employee a separate login and assign approved roles for company-scoped records.</p></section>
+<div class="notice">Important: existing shared POS records (older inventory, sales and customer data in root collections) are not yet isolated by these company permissions. Full separation requires a tested migration of every POS page and existing record. Do not treat this screen as complete protection for legacy shared data.</div>
 <div id="notice" class="notice">Connecting to Firebase…</div>
 <section class="stats">
  <div class="stat"><span>Companies you manage</span><strong id="companyCount">—</strong></div>

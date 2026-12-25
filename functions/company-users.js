@@ -112,11 +112,12 @@ export const inviteCompanyStaff = onCall(async request => {
     throw new HttpsError("failed-precondition", "The company must be active before staff can be invited.");
   }
   const found = await db.collection("companyMemberships").where("companyId", "==", companyId).where("email", "==", email).limit(1).get();
-  if (!found.empty) {
-    const old = found.docs[0].data();
-    if (old.status === "active" || (old.status === "invitation_pending" && old.uid)) {
-      throw new HttpsError("already-exists", "This email already has an active membership or pending invitation in this company.");
-    }
+  if (found.docs.some(doc => {
+    const old = doc.data() || {};
+    return old.status === "active" || old.status === "suspended" ||
+      (old.status === "invitation_pending" && old.uid);
+  })) {
+    throw new HttpsError("already-exists", "This email already has an active, suspended or pending membership in this company. Review the existing membership instead of creating a duplicate.");
   }
 
   let user;
@@ -136,6 +137,13 @@ export const inviteCompanyStaff = onCall(async request => {
     accountCreated = true;
   }
 
+  // Check the UID-based membership too. Keep this separate from the email-based
+  // invitation document so accepting a re-invitation cannot overwrite itself.
+  const existingMember = await db.collection("companyMemberships").doc(user.uid + "_" + companyId).get();
+  if (existingMember.exists && ["active", "suspended", "invitation_pending"].includes(existingMember.data().status)) {
+    throw new HttpsError("already-exists", "This Firebase account already has a membership in this company. Review or reactivate that membership instead.");
+  }
+
   const continueUrl = "https://mubarak2058.github.io/Goldbizna/login.html?acceptInvite=1&companyId=" + encodeURIComponent(companyId);
   const settings = { url: continueUrl, handleCodeInApp: false };
   let passwordSetupLink;
@@ -150,9 +158,9 @@ export const inviteCompanyStaff = onCall(async request => {
     throw new HttpsError("internal", "Firebase could not create secure setup links. Check Authentication email templates and authorized domains.");
   }
 
-  const membershipRef = found.empty
-    ? db.collection("companyMemberships").doc(email + "_" + companyId)
-    : found.docs[0].ref;
+  // The email-based invitation record is deliberately separate from
+  // the UID-based active membership written by acceptCompanyInvitation.
+  const membershipRef = db.collection("companyMemberships").doc(email + "_" + companyId);
   await membershipRef.set({
     companyId,
     companyName: clean(company.data().name, 100),

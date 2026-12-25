@@ -2,6 +2,20 @@
    Adds consistent page navigation without touching business logic or stored data. */
 (() => {
   const path = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  const activeCompanyId = new URLSearchParams(location.search).get('companyId') || '';
+  if (activeCompanyId) {
+    document.querySelectorAll('a[href]').forEach(link => {
+      if (link.hasAttribute('data-logout')) return;
+      const raw = link.getAttribute('href') || '';
+      if (!raw || raw.startsWith('#') || raw.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(raw)) return;
+      try {
+        const target = new URL(raw, location.href);
+        if (target.origin !== location.origin || !target.pathname.toLowerCase().endsWith('.html')) return;
+        target.searchParams.set('companyId', activeCompanyId);
+        link.href = target.pathname.split('/').pop() + target.search + target.hash;
+      } catch (_) {}
+    });
+  }
   if (document.querySelector('.sidebar')) return;
 
   const links = [
@@ -31,7 +45,7 @@
   nav.className = 'nav';
   links.forEach(([href,glyph,label]) => {
     const a = document.createElement('a');
-    a.href = href;
+    a.href = activeCompanyId ? href + '?companyId=' + encodeURIComponent(activeCompanyId) : href;
     a.innerHTML = '<span class="nav-icon" aria-hidden="true"></span>';
     a.querySelector('.nav-icon').textContent = glyph;
     a.append(document.createTextNode(label));

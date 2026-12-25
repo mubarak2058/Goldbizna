@@ -31,7 +31,10 @@ jobs:
           node-version: "20"
 
       - name: Validate Cloud Functions JavaScript syntax
-        run: node --check functions/index.js
+        run: |
+          node --check functions/index.js
+          node --check functions/company-users.js
+          node --check functions/main.js
 
       - name: Run backend regression tests
         run: node --test functions/test/*.test.js

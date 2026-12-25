@@ -43,11 +43,13 @@ Do not remove the legacy exception or bulk-move old records until every page is 
 
 The platform owner creates a company and invites a user from the Control Room. The trusted function provisions or finds the Firebase Authentication account, creates password-setup and (when needed) email-verification links, and stores a pending membership with role defaults. The Control Room displays the links for the owner to share securely; automatic email delivery is not configured by this flow.
 
-A company must be active before the invited user can accept. The invitee signs in with the exact verified email address, enters the company ID on `accept-company.html`, and accepts the invitation. The resulting active membership retains the approved permissions.
+A company must be active before the invited user can accept. The original company administrator may accept an owner-created invitation using `accept-company.html`. Employees invited through `users.html` receive a password-setup link and (when required) an email-verification link; both return to `login.html` with the company ID. After signing in with the invited email and verifying it, the login page calls `acceptCompanyInvitation`. The invitation document remains separate from the UID-based active membership so cancelled or accepted invitations cannot overwrite the active account. The resulting membership retains the permissions approved by the owner.
 
 ## Deployment
 
-The single backend workflow is `.github/workflows/deploy-firebase-functions.yml`. It:
+The employee and company-access backend workflow is `.github/workflows/deploy-employee-function.yml`. It validates the JavaScript entry modules and regression tests, then deploys only the employee/company-membership callable functions required by the updated staff page. Cloud Functions deployment still requires the Firebase project to be on a supported billing plan and the deployment service account to have the needed IAM permissions. It is not deployed by editing this branch.
+
+The general backend workflow is `.github/workflows/deploy-firebase-functions.yml`. It:
 1. Checks out the repository and sets up Node.js 20.
 2. Runs `node --check functions/index.js`.
 3. Validates the `FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA` repository secret.

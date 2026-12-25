@@ -45,7 +45,7 @@
   nav.className = 'nav';
   links.forEach(([href,glyph,label]) => {
     const a = document.createElement('a');
-    a.href = href;
+    a.href = activeCompanyId ? href + '?companyId=' + encodeURIComponent(activeCompanyId) : href;
     a.innerHTML = '<span class="nav-icon" aria-hidden="true"></span>';
     a.querySelector('.nav-icon').textContent = glyph;
     a.append(document.createTextNode(label));

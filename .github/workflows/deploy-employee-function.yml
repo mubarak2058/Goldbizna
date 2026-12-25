@@ -30,8 +30,22 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_GOLDBIZNA }}
 
+      - name: Set up Node.js 20 and validate backend source
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate Cloud Functions JavaScript syntax
+        run: |
+          node --check functions/index.js
+          node --check functions/company-users.js
+          node --check functions/main.js
+
+      - name: Run backend regression tests
+        run: node --test functions/test/*.test.js
+
       - name: Install Firebase CLI
         run: npm install --global firebase-tools
 
-      - name: Deploy employee account function only
-        run: firebase deploy --only functions:createCompanyEmployee --project goldbizna --non-interactive
+      - name: Deploy employee and company access functions only
+        run: firebase deploy --only functions:createCompanyEmployee,functions:createCompanyInvitation,functions:acceptCompanyInvitation,functions:listMyCompanyWorkspaces,functions:listCompanyStaff,functions:inviteCompanyStaff,functions:updateCompanyStaff,functions:updateCompanyMembership --project goldbizna --non-interactive

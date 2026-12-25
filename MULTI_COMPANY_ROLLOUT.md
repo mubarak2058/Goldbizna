@@ -43,7 +43,7 @@ Do not remove the legacy exception or bulk-move old records until every page is 
 
 The platform owner creates a company and invites a user from the Control Room. The trusted function provisions or finds the Firebase Authentication account, creates password-setup and (when needed) email-verification links, and stores a pending membership with role defaults. The Control Room displays the links for the owner to share securely; automatic email delivery is not configured by this flow.
 
-A company must be active before the invited user can accept. The invitee signs in with the exact verified email address, enters the company ID on `accept-company.html`, and accepts the invitation. The resulting active membership retains the approved permissions.
+A company must be active before the invited user can accept. For the original company-administrator invitation, the invitee signs in with the exact verified email address, enters the company ID on `accept-company.html`, and accepts the invitation. For employee invitations created from `users.html`, the password-setup and verification links return to `login.html` with the company context; after the invited user signs in and verifies the email, the login page calls `acceptCompanyInvitation` and opens the selected company workspace. The resulting active membership retains the approved permissions. The employee invitation setup links are shown to the administrator for secure private sharing; automatic email delivery is not configured.
 
 ## Deployment
 

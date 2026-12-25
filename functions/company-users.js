@@ -161,6 +161,7 @@ export const inviteCompanyStaff = onCall(async request => {
   // The email-based invitation record is deliberately separate from
   // the UID-based active membership written by acceptCompanyInvitation.
   const membershipRef = db.collection("companyMemberships").doc(email + "_" + companyId);
+  const priorInvite = await membershipRef.get();
   await membershipRef.set({
     companyId,
     companyName: clean(company.data().name, 100),
@@ -170,7 +171,7 @@ export const inviteCompanyStaff = onCall(async request => {
     status: "invitation_pending",
     permissions: defaults(role),
     invitedBy: uid,
-    createdAt: found.empty ? FieldValue.serverTimestamp() : (found.docs[0].data().createdAt || FieldValue.serverTimestamp()),
+    createdAt: priorInvite.exists ? (priorInvite.data().createdAt || FieldValue.serverTimestamp()) : FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp()
   }, { merge: true });
   await db.collection("platformAuditLogs").add({

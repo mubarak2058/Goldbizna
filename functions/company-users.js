@@ -136,7 +136,7 @@ export const inviteCompanyStaff = onCall(async request => {
     accountCreated = true;
   }
 
-  const continueUrl = "https://mubarak2058.github.io/Goldbizna/login.html";
+  const continueUrl = "https://mubarak2058.github.io/Goldbizna/login.html?acceptInvite=1&companyId=" + encodeURIComponent(companyId);
   const settings = { url: continueUrl, handleCodeInApp: false };
   let passwordSetupLink;
   let emailVerificationLink = null;
@@ -205,6 +205,9 @@ export const updateCompanyStaff = onCall(async request => {
     }
     if (target.id === uid + "_" + companyId) {
       throw new HttpsError("failed-precondition", "You cannot change your own role or access status.");
+    }
+    if (target.data().status === "invitation_pending" && status === "active") {
+      throw new HttpsError("failed-precondition", "The employee must sign in with the invited email, verify it, and accept the invitation before access can be activated.");
     }
     if (!access.owner && target.data().role === "company_admin") {
       throw new HttpsError("permission-denied", "Company administrators cannot change another administrator.");

@@ -277,6 +277,15 @@ export const updateCompanyMembership = onCall(async (request) => {
     if (!targetSnap.exists || targetSnap.data().companyId !== companyId) {
       throw new HttpsError("not-found", "Membership not found in this company.");
     }
+    if (!isPlatformOwner && role === "company_admin") {
+      throw new HttpsError("permission-denied", "Only the platform owner can appoint a company administrator.");
+    }
+    if (!isPlatformOwner && targetSnap.data().role === "company_admin") {
+      throw new HttpsError("permission-denied", "Company administrators cannot change another company administrator.");
+    }
+    if (targetSnap.data().status === "invitation_pending" && status === "active") {
+      throw new HttpsError("failed-precondition", "The employee must verify the invited email and accept the invitation before access can be activated.");
+    }
     if (targetSnap.id === actorRef.id) {
       throw new HttpsError("failed-precondition", "You cannot change your own membership from this screen.");
     }
@@ -480,7 +489,7 @@ export const createCompanyInvitation = onCall(async (request) => {
     accountCreated = true;
   }
 
-  const continueUrl = "https://mubarak2058.github.io/Goldbizna/login.html";
+  const continueUrl = "https://mubarak2058.github.io/Goldbizna/login.html?acceptInvite=1&companyId=" + encodeURIComponent(companyId);
   const actionSettings = { url: continueUrl, handleCodeInApp: false };
   let passwordSetupLink = null;
   let emailVerificationLink = null;

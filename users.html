@@ -3,256 +3,90 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#c90024">
-<title>MABROUK TRADER'S - Staff Management</title>
-<link rel="stylesheet" href="premium.css?v=2026-11-24-fit2">
+<title>MABROUK TRADER'S · Users & Roles</title>
+<link rel="stylesheet" href="premium.css?v=2026-12-24-users">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#fffafa;color:#21191b;font:14px Arial,sans-serif}
-header{padding:16px 20px;background:#fff;border-bottom:1px solid #efd3d8;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.brand{font-weight:900;font-size:18px;color:#c90024}.sub{font-size:12px;color:#75686b}
-main{max-width:1200px;margin:20px auto;padding:0 14px}.intro,.panel,.stat{background:#fff;border:1px solid #efd3d8;border-radius:13px;box-shadow:0 3px 14px #5b14200b}
-.intro{padding:18px;margin-bottom:14px}.intro h1{margin:0 0 7px;font-size:24px;color:#c90024}.intro p{margin:0;color:#75686b;line-height:1.5;font-size:13px}
+*{box-sizing:border-box}body{margin:0;background:#f7f7f7;color:#242124;font:14px Arial,sans-serif}
+header{background:#c90024;color:#fff;padding:15px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-weight:900;font-size:18px}.sub{font-size:12px;opacity:.78}
+main{max-width:1180px;margin:20px auto;padding:0 14px}.intro,.panel,.stat{background:#fff;border:1px solid #e7e3e4;border-radius:12px;box-shadow:0 3px 12px #00000008}
+.intro{padding:18px;margin-bottom:14px}.intro h1{margin:0 0 7px;font-size:24px;color:#c90024}.intro p{margin:0;color:#6d6769;line-height:1.5}
 .notice{padding:12px;border-radius:9px;background:#fff3f4;border:1px solid #f0cbd1;color:#7d1b2b;line-height:1.5;font-size:12px;margin:14px 0}
 .notice.good{background:#effaf2;border-color:#c8e8d0;color:#17632d}.notice.bad{background:#fff0f0;border-color:#f0c1c1;color:#a11}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.stat{padding:15px}.stat span{font-size:12px;color:#75686b}.stat strong{display:block;font-size:25px;color:#c90024;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.stat{padding:15px}.stat span{font-size:12px;color:#6d6769}.stat strong{display:block;font-size:24px;color:#c90024;margin-top:6px}
 .panel{padding:17px;margin:14px 0}.panel h2{font-size:17px;margin:0 0 12px}
-.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field label{display:block;font-size:12px;font-weight:700;color:#55464a;margin-bottom:6px}
-input,select{width:100%;padding:12px;border:1px solid #dfc4c9;border-radius:8px;background:#fff;color:#21191b;font-size:14px;min-width:0}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}button{border:0;border-radius:8px;padding:11px 14px;font-weight:700;cursor:pointer;background:#eee;color:#34282b}button.primary{background:#c90024;color:#fff}button.danger{background:#fff0f0;color:#a11;border:1px solid #efc3c3}button:disabled{opacity:.55;cursor:wait}
-.hint{font-size:11px;color:#75686b;line-height:1.5;margin:9px 0 0}
-.tools{display:grid;grid-template-columns:1fr 190px;gap:9px;margin:10px 0}
-.list{display:grid;gap:9px}.user{border:1px solid #f0dce0;border-radius:10px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.field label{display:block;font-size:12px;font-weight:700;color:#55464a;margin-bottom:6px}
+input,select{width:100%;padding:11px;border:1px solid #dcd6d8;border-radius:8px;background:#fff;color:#242124;font-size:14px;min-width:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}button{border:0;border-radius:8px;padding:10px 13px;font-weight:700;cursor:pointer;background:#eee;color:#34282b}button.primary{background:#c90024;color:#fff}button.green{background:#16843b;color:#fff}button.danger{background:#fff0f0;color:#a11;border:1px solid #efc3c3}button:disabled{opacity:.55;cursor:wait}
+.hint{font-size:11px;color:#71696b;line-height:1.5;margin:9px 0 0}.tools{display:grid;grid-template-columns:1fr 220px;gap:9px;margin:10px 0}
+.list{display:grid;gap:10px}.user{border:1px solid #ece6e8;border-radius:10px;padding:13px;display:grid;grid-template-columns:minmax(180px,1fr) minmax(240px,1fr);gap:12px}
 .user b{display:block;overflow-wrap:anywhere}.user small{display:block;color:#75686b;margin-top:5px;overflow-wrap:anywhere}
-.meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.pill{display:inline-block;border-radius:30px;padding:5px 9px;background:#eaf7ed;color:#17632d;font-size:10px;font-weight:800}.pill.pending{background:#fff5df;color:#815800}.pill.off{background:#fff0f0;color:#a11}
-.empty{padding:20px;text-align:center;color:#75686b}.hidden{display:none!important}
-@media(max-width:700px){main{margin:12px auto}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid,.tools{grid-template-columns:1fr}.intro h1{font-size:21px}.panel{padding:13px}}
+.user-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.user-controls select{width:auto;min-width:125px;flex:1}
+.pill{display:inline-block;border-radius:30px;padding:5px 9px;background:#eaf7ed;color:#17632d;font-size:10px;font-weight:800}.pill.pending{background:#fff5df;color:#815800}.pill.off{background:#fff0f0;color:#a11}
+.permissions{grid-column:1/-1;border-top:1px solid #eee;padding-top:12px}.permissions summary{font-weight:700;color:#51484a;cursor:pointer}.perm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.perm-module{border:1px solid #eee;border-radius:8px;padding:9px}.perm-module strong{display:block;font-size:12px;margin-bottom:7px}.perm-actions{display:flex;gap:9px;flex-wrap:wrap;font-size:11px}.perm-actions label{display:flex;gap:4px;align-items:center}.perm-actions input{width:auto}.hidden{display:none!important}
+.empty{padding:20px;text-align:center;color:#75686b}
+@media(max-width:760px){main{margin:12px auto}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{grid-template-columns:1fr}.tools{grid-template-columns:1fr}.user{grid-template-columns:1fr}.perm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.intro h1{font-size:21px}.panel{padding:13px}}
+@media(max-width:420px){.perm-grid{grid-template-columns:1fr}.stats{gap:6px}.stat{padding:10px}.stat strong{font-size:20px}}
 </style>
-<style id="mt-auth-lock">html:not(.mt-auth-ready) body{visibility:hidden!important}</style><script type="module" src="./auth.js"></script></head>
+<style id="mt-auth-lock">html:not(.mt-auth-ready) body{visibility:hidden!important}</style>
+<script type="module" src="./auth.js"></script>
+</head>
 <body>
-<header><div><div class="brand">MABROUK TRADER'S · STAFF CENTRE</div><div class="sub">Secure company invitations and staff access</div></div><div class="sub" id="sessionState">Checking owner access…</div></header>
+<header><div><div class="brand">MABROUK TRADER'S · USERS & ROLES</div><div class="sub">Company-scoped employee access control</div></div><div class="sub" id="sessionState">Checking secure session…</div></header>
 <main>
-<section class="intro"><h1>Staff & User Management</h1><p>Invite staff to a company, assign their role, and manage membership status from one place.</p></section>
-<div id="notice" class="notice">Checking your authorized owner session…</div>
+<section class="intro"><h1>Staff & User Management</h1><p>Give every employee a separate login and assign approved roles for company-scoped records.</p></section>
+<div class="notice">Important: existing shared POS records (older inventory, sales and customer data in root collections) are not yet isolated by these company permissions. Full separation requires a tested migration of every POS page and existing record. Do not treat this screen as complete protection for legacy shared data.</div>
+<div id="notice" class="notice">Connecting to Firebase…</div>
 <section class="stats">
- <div class="stat"><span>Companies available</span><strong id="companyCount">—</strong></div>
- <div class="stat"><span>Total memberships</span><strong id="totalCount">—</strong></div>
- <div class="stat"><span>Active memberships</span><strong id="activeCount">—</strong></div>
- <div class="stat"><span>Pending invitations</span><strong id="pendingCount">—</strong></div>
+ <div class="stat"><span>Companies you manage</span><strong id="companyCount">—</strong></div>
+ <div class="stat"><span>Company memberships</span><strong id="totalCount">—</strong></div>
+ <div class="stat"><span>Active employees</span><strong id="activeCount">—</strong></div>
 </section>
 <section class="panel">
- <h2>Create an employee account</h2>
- <form id="inviteForm">
-  <div class="formgrid">
-   <div class="field"><label for="company">Company *</label><select id="company" required><option value="">Loading companies…</option></select></div>
-   <div class="field"><label for="email">Staff email *</label><input id="email" type="email" required maxlength="160" placeholder="staff@example.com"></div>
-   <div class="field"><label for="role">Access role *</label><select id="role" required><option value="staff">Staff — daily assigned work</option><option value="manager">Manager — supervise operations</option><option value="viewer">Viewer — read-only access</option><option value="company_admin">Company administrator — manage company users</option></select></div>
-  </div>
-  <div class="actions"><button class="primary" id="inviteBtn" type="submit">Create employee account</button><button type="reset">Clear</button><button type="button" id="refreshBtn">Refresh directory</button></div>
- </form>
- <p class="hint">Creates the employee login directly, assigns the selected company and role immediately, and sends Firebase verification and password-setup emails automatically. No invitation links to copy or forward. Existing Firebase accounts and their credentials are not overwritten.</p>
+ <h2>Invite an employee</h2>
+ <div class="grid">
+  <div class="field"><label for="company">Company *</label><select id="company" required><option value="">Loading companies…</option></select></div>
+  <div class="field"><label for="email">Employee email *</label><input id="email" type="email" maxlength="160" placeholder="employee@example.com" required></div>
+  <div class="field"><label for="role">Role *</label><select id="role"><option value="staff">Staff — daily assigned work</option><option value="manager">Manager — supervise operations</option><option value="viewer">Viewer — read-only access</option></select></div>
+ </div>
+ <div class="actions"><button class="primary" id="inviteBtn" type="button">Create employee account</button><button id="refreshBtn" type="button">Refresh directory</button></div>
+ <p class="hint">The employee gets their own Firebase Authentication account. A secure password-setup link and email-verification link will appear after invitation; share them privately with that employee. Email delivery is not automated yet. Never share your own password.</p>
+ <div id="setupLinks" class="notice hidden"></div>
 </section>
 <section class="panel">
- <h2>Staff directory</h2>
- <div class="tools"><input id="search" type="search" placeholder="Search email, user ID or company…"><select id="filter"><option value="all">All statuses</option><option value="active">Active</option><option value="invitation_pending">Invitation pending</option><option value="suspended">Suspended</option><option value="cancelled">Cancelled</option></select></div>
- <div class="sub" id="resultCount">Sign in to load memberships.</div>
+ <h2>Company staff directory</h2>
+ <div class="tools"><input id="search" type="search" placeholder="Search employee email or role…"><select id="filter"><option value="all">All statuses</option><option value="active">Active</option><option value="invitation_pending">Invitation pending</option><option value="suspended">Suspended</option><option value="cancelled">Cancelled</option></select></div>
+ <div class="sub" id="resultCount">Choose a company to load its staff.</div>
  <div class="list" id="users"><div class="empty">Waiting for secure connection…</div></div>
 </section>
 </main>
 <script type="module">
-import {auth, firebaseConfig} from "./firebase.js";
-import {getApps, initializeApp} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
-import {
-  onAuthStateChanged, getAuth, setPersistence, inMemoryPersistence,
-  createUserWithEmailAndPassword, sendEmailVerification,
-  sendPasswordResetEmail, signOut, deleteUser
-} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import {auth} from "./firebase.js";
+import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
 const $=id=>document.getElementById(id);
 const functions=getFunctions(undefined,"us-central1");
 const OWNER_UID="nJWEZWpWwNSeGyTUymh1e2uyhes1";
-const EMPLOYEE_APP_NAME="mabrouk-employee-creator";
-const employeeApp=getApps().find(app=>app.name===EMPLOYEE_APP_NAME)||initializeApp(firebaseConfig,EMPLOYEE_APP_NAME);
-const employeeAuth=getAuth(employeeApp);
-const actionCodeSettings={
-  url:"https://mubarak2058.github.io/Goldbizna/login.html",
-  handleCodeInApp:false
-};
-let employeePersistenceReady=false;
-async function prepareEmployeeAuth(){
-  if(!employeePersistenceReady){
-    await setPersistence(employeeAuth,inMemoryPersistence);
-    employeePersistenceReady=true;
-  }
-  if(employeeAuth.currentUser) await signOut(employeeAuth);
-}
-function temporaryPassword(){
-  const bytes=new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
-}
-let ownerReady=false,busy=false,companies=[],memberships=[];
+const MODULES=["dashboard","pos","inventory","customers","sales","reports","savings","payments","discounts","refunds","userManagement","settings","backup"];
+const ACTIONS=["view","add","edit","delete"];
+const LABELS={dashboard:"Dashboard",pos:"POS",inventory:"Inventory",customers:"Customers",sales:"Sales history",reports:"Reports",savings:"Savings",payments:"Payments",discounts:"Discounts",refunds:"Refunds",userManagement:"User management",settings:"Settings",backup:"Backup & restore"};
+let ready=false,busy=false,isOwner=false,companies=[],users=[];
 const call=name=>httpsCallable(functions,name);
-function say(msg,type=""){const n=$("notice");n.textContent=msg;n.className="notice"+(type?" "+type:"");}
-function timeout(p,ms=15000){let t;return Promise.race([p,new Promise((_,rej)=>t=setTimeout(()=>rej(new Error("Request timed out. Please refresh and try again.")),ms))]).finally(()=>clearTimeout(t));}
-function setLocked(message){ownerReady=false;$("sessionState").textContent="Owner access required";$("company").disabled=true;$("inviteBtn").disabled=true;$("refreshBtn").disabled=true;$("users").textContent=message;$("resultCount").textContent=message;say(message,"bad");}
-function fillCompanies(){
- const select=$("company"),current=select.value;select.replaceChildren();
- const first=document.createElement("option");first.value="";first.textContent="Choose an active company";select.append(first);
- companies.filter(c=>c.status==="active").forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name||c.id;select.append(o);});
- if(companies.some(c=>c.id===current&&c.status==="active"))select.value=current;
- else {const active=companies.filter(c=>c.status==="active");if(active.length===1)select.value=active[0].id;}
- $("companyCount").textContent=companies.filter(c=>c.status==="active").length;
-}
-function render(){
- const term=$("search").value.trim().toLowerCase(),status=$("filter").value;
- const rows=memberships.filter(u=>(status==="all"||u.status===status)&&[u.email,u.uid,u.companyId,u.companyName,u.role].join(" ").toLowerCase().includes(term));
- $("totalCount").textContent=memberships.length;
- $("activeCount").textContent=memberships.filter(u=>u.status==="active").length;
- $("pendingCount").textContent=memberships.filter(u=>u.status==="invitation_pending").length;
- $("resultCount").textContent="Showing "+rows.length+" of "+memberships.length+" memberships";
- const target=$("users");target.replaceChildren();
- if(!rows.length){target.innerHTML='<div class="empty">No matching staff memberships found.</div>';return;}
- rows.forEach(u=>{
-  const item=document.createElement("div");item.className="user";
-  const info=document.createElement("div");info.style.flex="1";info.style.minWidth="180px";
-  const name=document.createElement("b");name.textContent=u.email||"Email unavailable";
-  const details=document.createElement("small");details.textContent="Company: "+(u.companyName||u.companyId||"—")+" · Role: "+(u.role||"staff")+(u.uid?" · UID: "+u.uid:" · Awaiting registration");
-  info.append(name,details);
-  const meta=document.createElement("div");meta.className="meta";
-  const pill=document.createElement("span");pill.className="pill"+(u.status==="invitation_pending"?" pending":["suspended","cancelled"].includes(u.status)?" off":"");pill.textContent=(u.status||"unknown").replaceAll("_"," ").toUpperCase();meta.append(pill);
-  if(u.companyId&&u.id){
-   const role=document.createElement("select");role.setAttribute("aria-label","Change role");[["company_admin","Company admin"],["manager","Manager"],["staff","Staff"],["viewer","Viewer"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;role.append(o);});role.value=["company_admin","manager","staff","viewer"].includes(u.role)?u.role:"staff";
-   const save=document.createElement("button");save.textContent="Save role";save.onclick=()=>updateMembership(u,role.value,u.status||"invitation_pending");meta.append(role,save);
-   if(["active","invitation_pending","suspended","cancelled"].includes(u.status)){
-    const action=document.createElement("button");action.className=u.status==="active"||u.status==="invitation_pending"?"danger":"";action.textContent=u.status==="active"?"Suspend":u.status==="invitation_pending"?"Cancel invite":u.status==="suspended"?"Reactivate":"Reopen invite";
-    action.onclick=()=>updateMembership(u,u.role||"staff",u.status==="active"?"suspended":u.status==="invitation_pending"?"cancelled":u.status==="suspended"?"active":"invitation_pending");meta.append(action);
-   }
-  }
-  item.append(info,meta);target.append(item);
- });
-}
-async function loadAll(){
- if(!ownerReady)return;
- $("refreshBtn").disabled=true;
- $("users").textContent="Loading secure staff directory…";
- $("resultCount").textContent="Checking company and membership services…";
- const [companyResult,staffResult]=await Promise.allSettled([
-  timeout(call("listCompanies")({})),
-  timeout(call("listPlatformUsers")({}))
- ]);
- const problems=[];
- if(companyResult.status==="fulfilled"){
-  companies=Array.isArray(companyResult.value.data?.companies)?companyResult.value.data.companies:[];
-  fillCompanies();
- }else{
-  const e=companyResult.reason||{};
-  problems.push("Companies: "+(e.code||"unavailable")+" — "+(e.message||"Could not load companies."));
-  $("companyCount").textContent="—";
-  $("company").replaceChildren();
-  const option=document.createElement("option");option.value="";option.textContent="Company list unavailable — refresh to retry";$("company").append(option);
- }
- if(staffResult.status==="fulfilled"){
-  memberships=Array.isArray(staffResult.value.data?.users)?staffResult.value.data.users:[];
-  render();
- }else{
-  const e=staffResult.reason||{};
-  problems.push("Staff directory: "+(e.code||"unavailable")+" — "+(e.message||"Could not load staff memberships."));
-  $("totalCount").textContent="—";$("activeCount").textContent="—";$("pendingCount").textContent="—";
-  $("resultCount").textContent="Staff directory could not be loaded. Your company list and existing records are not changed.";
-  $("users").textContent="Staff directory unavailable. Use Refresh directory to retry; ask the Firebase administrator to inspect the listPlatformUsers function logs if this continues.";
- }
- if(problems.length){
-  say(problems.join(" | ")+" The two services are checked independently so a staff-directory error will not hide successfully loaded companies.","bad");
- }else{
-  say("Companies and staff directory connected. Existing company, inventory and sales records have not been changed.","good");
- }
- $("refreshBtn").disabled=!ownerReady;
-}
-$("inviteForm").addEventListener("submit",async e=>{
- e.preventDefault();if(!ownerReady||busy)return;
- const payload={companyId:$("company").value,email:$("email").value.trim().toLowerCase(),role:$("role").value};
- const selectedCompany=companies.find(company=>company.id===payload.companyId);
- if(!payload.companyId||!payload.email){say("Choose a company and enter a valid employee email.","bad");return;}
- if(!selectedCompany||selectedCompany.status!=="active"){say("The selected company is not active. Activate the company before creating employee accounts.","bad");return;}
- if(!confirm("Create an employee account for "+payload.email+" in "+(selectedCompany.name||"the selected company")+"? Firebase will automatically email verification and password-setup instructions."))return;
- busy=true;$("inviteBtn").disabled=true;$("inviteBtn").textContent="Creating employee…";
- let newAuthAccount=false,provisioned=false;
- try{
-  await timeout(prepareEmployeeAuth(),15000);
-  let employeeCredential=null;
-  try{
-   employeeCredential=await timeout(createUserWithEmailAndPassword(employeeAuth,payload.email,temporaryPassword()),30000);
-   newAuthAccount=true;
-  }catch(authError){
-   if(authError.code!=="auth/email-already-in-use")throw authError;
-   // An existing verified account can be attached without replacing its password.
-   const linked=await timeout(call("createCompanyEmployee")({
-    companyId:payload.companyId,email:payload.email,role:payload.role
-   }),45000);
-   provisioned=true;
-   if(linked.data?.alreadyAssigned){
-    say("This verified Firebase account is already active in "+(selectedCompany.name||"the company")+". No account, password or membership was changed.","good");
-    $("inviteForm").reset();fillCompanies();await loadAll();
-    return;
-   }
-   await timeout(sendPasswordResetEmail(auth,payload.email,actionCodeSettings),30000);
-   say("Existing verified Firebase account connected to "+(selectedCompany.name||"the company")+". A password-setup email has been sent. Its existing account and records were preserved.","good");
-   $("inviteForm").reset();fillCompanies();await loadAll();
-   return;
-  }
-
-  const result=await timeout(call("createCompanyEmployee")({
-   companyId:payload.companyId,email:payload.email,role:payload.role,authUid:employeeCredential.user.uid
-  }),45000);
-  provisioned=true;
-
-  const emailResults=await Promise.allSettled([
-   sendEmailVerification(employeeCredential.user,actionCodeSettings),
-   sendPasswordResetEmail(employeeAuth,payload.email,actionCodeSettings)
-  ]);
-  try{await signOut(employeeAuth);}catch(_){}
-  const verificationSent=emailResults[0].status==="fulfilled";
-  const passwordSent=emailResults[1].status==="fulfilled";
-  if(verificationSent&&passwordSent){
-   say("Employee account created and assigned to "+(selectedCompany.name||"the company")+" as "+payload.role+". Firebase has automatically sent the verification email and password-setup email. No invitation link is required.","good");
-  }else{
-   const failed=[];
-   if(!verificationSent)failed.push("verification email");
-   if(!passwordSent)failed.push("password-setup email");
-   say("Employee account and company access were created, but Firebase could not send the "+failed.join(" and ")+". Resolve Firebase Auth email delivery/quota, then resend the missing email.","bad");
-  }
-  $("inviteForm").reset();fillCompanies();await loadAll();
- }catch(error){
-  // Only remove a newly created Auth account on a definite backend rejection.
-  // Keep it on network errors because the server may have completed its write.
-  const code=String(error?.code||"");
-  const definiteFailure=["functions/permission-denied","functions/invalid-argument","functions/not-found","functions/failed-precondition","functions/already-exists"].includes(code);
-  if(newAuthAccount&&!provisioned&&definiteFailure&&employeeAuth.currentUser){
-   try{await deleteUser(employeeAuth.currentUser);}catch(_){}
-   try{await signOut(employeeAuth);}catch(_){}
-  }
-  say("Employee creation failed: "+(error.message||error.code||"Check the company status and Firebase Functions deployment."),"bad");
- }finally{
-  busy=false;$("inviteBtn").disabled=!ownerReady;$("inviteBtn").textContent="Create employee account";
- }
-});
-async function updateMembership(user,role,status){
- if(!ownerReady||busy)return;
- if(!confirm("Update "+(user.email||"this membership")+"?\nRole: "+role+"\nStatus: "+status))return;
- busy=true;
- try{await timeout(call("updateCompanyMembership")({companyId:user.companyId,membershipId:user.id,role,status}));say("Membership updated successfully.","good");await loadAll();}
- catch(e){say("Membership update failed: "+(e.message||e.code||"Check your owner access and backend deployment."),"bad");}
- finally{busy=false;}
-}
-$("refreshBtn").addEventListener("click",loadAll);
-$("search").addEventListener("input",render);$("filter").addEventListener("change",render);
-onAuthStateChanged(auth,user=>{
- if(!user){setLocked("You are not signed in. Sign in with the authorized platform owner account.");return;}
- if(user.uid!==OWNER_UID){setLocked("Access denied. This staff management page is restricted to the platform owner.");return;}
- ownerReady=true;$("sessionState").textContent="Owner verified";$("company").disabled=false;$("inviteBtn").disabled=false;$("refreshBtn").disabled=false;say("Owner session verified. Loading companies and staff…","good");loadAll();
-});
+function say(message,type=""){const el=$("notice");el.textContent=message;el.className="notice"+(type?" "+type:"");}
+function lock(message){ready=false;$("sessionState").textContent="Access unavailable";say(message,"bad");$("inviteBtn").disabled=true;$("refreshBtn").disabled=true;$("company").disabled=true;}
+function defaults(role){const allowed={company_admin:["view","add","edit","delete"],manager:["view","add","edit"],staff:["view","add"],viewer:["view"]}[role]||["view"];return Object.fromEntries(MODULES.map(m=>[m,Object.fromEntries(ACTIONS.map(a=>[a,allowed.includes(a)]))]));}
+function fillCompanies(){const select=$("company"),old=select.value;select.replaceChildren();const first=document.createElement("option");first.value="";first.textContent="Choose a company";select.append(first);companies.filter(c=>c.status==="active"&&(c.role==="platform_owner"||c.role==="company_admin")).forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.name+" · "+c.role;select.append(o);});const managed=companies.filter(c=>c.status==="active"&&(c.role==="platform_owner"||c.role==="company_admin"));if(managed.some(c=>c.id===old))select.value=old;else if(managed.length===1)select.value=managed[0].id;$("companyCount").textContent=managed.length;}
+function setupLinks(data){const panel=$("setupLinks");panel.replaceChildren();const title=document.createElement("strong");title.textContent="Private employee setup links";panel.append(title);for(const [label,url] of [["Set or reset password",data.passwordSetupLink],["Verify email address",data.emailVerificationLink]]){if(!url)continue;const p=document.createElement("p");p.style.margin="9px 0";const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=label+" — open secure link";a.style.color="#c90024";p.append(a);const copy=document.createElement("button");copy.type="button";copy.textContent="Copy";copy.style.marginLeft="8px";copy.onclick=async()=>{try{await navigator.clipboard.writeText(url);say(label+" copied. Share it privately with the employee.","good");}catch(_){say("Clipboard is unavailable. Open the link and copy it from the address bar.","bad");}};p.append(copy);panel.append(p);}const note=document.createElement("p");note.className="hint";note.textContent="These links are sensitive. Share them only with the employee's email owner.";panel.append(note);panel.classList.remove("hidden");}
+function makePermissions(user){const current=user.permissions&&Object.keys(user.permissions).length?user.permissions:defaults(user.role);const details=document.createElement("details");details.className="permissions";const summary=document.createElement("summary");summary.textContent="Customize module permissions";details.append(summary);const grid=document.createElement("div");grid.className="perm-grid";const state={};for(const module of MODULES){state[module]={};const card=document.createElement("div");card.className="perm-module";const heading=document.createElement("strong");heading.textContent=LABELS[module]||module;card.append(heading);const actions=document.createElement("div");actions.className="perm-actions";for(const action of ACTIONS){const label=document.createElement("label");const input=document.createElement("input");input.type="checkbox";input.checked=current[module]?.[action]===true;state[module][action]=input.checked;input.addEventListener("change",()=>{state[module][action]=input.checked;if(action!=="view"&&input.checked){const view=actions.querySelector('input[data-action="view"]');if(view){view.checked=true;state[module].view=true;}}if(action==="view"&&!input.checked){for(const child of actions.querySelectorAll('input:not([data-action="view"])')){child.checked=false;state[module][child.dataset.action]=false;}}});input.dataset.action=action;label.append(input,document.createTextNode(action));actions.append(label);}card.append(actions);grid.append(card);}details.append(grid);return {details,getValue:()=>state};}
+function render(){const term=$("search").value.trim().toLowerCase(),status=$("filter").value;const rows=users.filter(u=>(status==="all"||u.status===status)&&[u.email,u.role,u.status].join(" ").toLowerCase().includes(term));$("totalCount").textContent=users.length;$("activeCount").textContent=users.filter(u=>u.status==="active").length;$("resultCount").textContent="Showing "+rows.length+" of "+users.length+" memberships in this company";const target=$("users");target.replaceChildren();if(!rows.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="No matching employees found.";target.append(empty);return;}rows.forEach(user=>{const item=document.createElement("article");item.className="user";const info=document.createElement("div");const email=document.createElement("b");email.textContent=user.email||"Email unavailable";const details=document.createElement("small");details.textContent="Role: "+(user.role||"staff")+" · "+(user.uid?"Individual login linked":"Awaiting account setup");const pill=document.createElement("span");pill.className="pill"+(user.status==="invitation_pending"?" pending":["suspended","cancelled"].includes(user.status)?" off":"");pill.textContent=(user.status||"unknown").replaceAll("_"," ").toUpperCase();info.append(email,details,pill);item.append(info);const canManage=isOwner||(user.role!=="company_admin"&&user.uid!==auth.currentUser?.uid);if(canManage){const controls=document.createElement("div");controls.className="user-controls";const role=document.createElement("select");for(const [v,l] of [["staff","Staff"],["manager","Manager"],["viewer","Viewer"],...(isOwner?[["company_admin","Company administrator"]]:[])]){const o=document.createElement("option");o.value=v;o.textContent=l;role.append(o);}role.value=["company_admin","manager","staff","viewer"].includes(user.role)?user.role:"staff";const state=document.createElement("select");for(const v of ["active","suspended","invitation_pending","cancelled"]){const o=document.createElement("option");o.value=v;o.textContent=v.replaceAll("_"," ");state.append(o);}state.value=["active","suspended","invitation_pending","cancelled"].includes(user.status)?user.status:"invitation_pending";controls.append(role,state);const permission=makePermissions(user);item.append(controls,permission.details);const save=document.createElement("button");save.className="green";save.textContent="Save role & permissions";save.onclick=()=>updateUser(user,role.value,state.value,permission.getValue());controls.append(save);}else{const accessNote=document.createElement("small");accessNote.textContent="Your own access and company administrator access cannot be changed here.";item.append(accessNote);}target.append(item);});}
+async function loadStaff(){if(!ready)return;const companyId=$("company").value;if(!companyId){users=[];render();$("resultCount").textContent="Choose a company to load its staff.";return;}$("refreshBtn").disabled=true;$("users").textContent="Loading company staff…";try{const result=await call("listCompanyStaff")({companyId});users=Array.isArray(result.data?.users)?result.data.users:[];render();say("Connected. Showing staff for "+(companies.find(c=>c.id===companyId)?.name||"the selected company")+".","good");}catch(e){$("users").textContent="Could not load this company's staff directory.";$("resultCount").textContent=e.message||e.code;say("Staff directory error: "+(e.message||e.code),"bad");}finally{$("refreshBtn").disabled=!ready;}}
+async function loadCompanies(){try{const result=await call("listMyCompanyWorkspaces")({});companies=Array.isArray(result.data?.companies)?result.data.companies:[];fillCompanies();if(!companies.length){lock("No active company membership was found for this account. Ask the platform owner to add you to a company.");return;}$("company").disabled=false;$("inviteBtn").disabled=false;$("refreshBtn").disabled=false;await loadStaff();}catch(e){lock("Could not load your company access: "+(e.message||e.code));}}
+async function invite(){if(!ready||busy)return;const companyId=$("company").value,email=$("email").value.trim().toLowerCase(),role=$("role").value;if(!companyId||!email){say("Choose a company and enter the employee's email.","bad");return;}if(!confirm("Create a separate employee login for "+email+" in this company?"))return;busy=true;$("inviteBtn").disabled=true;$("inviteBtn").textContent="Creating account…";try{const result=await call("inviteCompanyStaff")({companyId,email,role});setupLinks(result.data||{});$("email").value="";say("Employee account and pending company invitation created. Share the private setup links above with the employee.","good");await loadStaff();}catch(e){say("Invitation failed: "+(e.message||e.code),"bad");}finally{busy=false;$("inviteBtn").disabled=!ready;$("inviteBtn").textContent="Create employee account";}}
+async function updateUser(user,role,status,permissions){if(!ready||busy)return;if(!confirm("Save access for "+(user.email||"this employee")+"?"))return;busy=true;try{await call("updateCompanyStaff")({companyId:$("company").value,membershipId:user.id,role,status,permissions});say("Employee role, status and permissions updated.","good");await loadStaff();}catch(e){say("Update failed: "+(e.message||e.code),"bad");}finally{busy=false;}}
+$("inviteBtn").addEventListener("click",invite);$("refreshBtn").addEventListener("click",loadStaff);$("company").addEventListener("change",loadStaff);$("search").addEventListener("input",render);$("filter").addEventListener("change",render);
+onAuthStateChanged(auth,user=>{if(!user){lock("Sign in before managing employees.");return;}ready=true;isOwner=user.uid===OWNER_UID;$("sessionState").textContent=isOwner?"Platform owner verified":"Employee account verified";$("company").disabled=true;$("inviteBtn").disabled=true;$("refreshBtn").disabled=true;if(isOwner){const o=document.createElement("option");o.value="company_admin";o.textContent="Company administrator";$("role").append(o);}say("Signed in. Checking your company memberships…","good");loadCompanies();});
 </script>
 <script src="app-nav.js" defer></script>
-
 <script src="./controllers/health-watchdog.js" defer></script>
 </body>
 </html>

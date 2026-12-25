@@ -13,6 +13,8 @@ const ACTIVITY_PREFIX = "mt_auth_last_activity_v1:";
 const EXPIRED_FLAG = "mt_session_expired_v1";
 const page = (location.pathname.split("/").pop() || "index.html").toLowerCase();
 const isLogin = page === "login.html";
+const loginParams = new URLSearchParams(location.search);
+const isInvitationLogin = isLogin && loginParams.get("acceptInvite") === "1" && !!loginParams.get("companyId");
 
 let activeUid = "";
 let lastActivityAt = 0;
@@ -129,6 +131,11 @@ onAuthStateChanged(auth, user => {
   }
 
   if (isLogin) {
+    if (isInvitationLogin) {
+      // Keep the invitation context on the login page so the invited user can accept it.
+      document.documentElement.classList.add("mt-auth-ready");
+      return;
+    }
     let freshSignIn = false;
     try {
       freshSignIn = sessionStorage.getItem("mt_signin_in_progress_v1") === "1";

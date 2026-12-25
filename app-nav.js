@@ -7,7 +7,7 @@
     document.querySelectorAll('a[href]').forEach(link => {
       if (link.hasAttribute('data-logout')) return;
       const raw = link.getAttribute('href') || '';
-      if (!raw || raw.startsWith('#') || /^(?:[a-z][a-z0-9+.-]*:|\\/\\/)/i.test(raw)) return;
+      if (!raw || raw.startsWith('#') || raw.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(raw)) return;
       try {
         const target = new URL(raw, location.href);
         if (target.origin !== location.origin || !target.pathname.toLowerCase().endsWith('.html')) return;

@@ -20,7 +20,7 @@ function startPresence(user) {
   presenceSessionId = (typeof crypto !== "undefined" && crypto.randomUUID)
     ? crypto.randomUUID().replaceAll("-", "")
     : "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 18);
-  presencePage = (location.pathname.split("/").pop() || "index.html").replace(/\\.html$/i, "").replace(/[-_]/g, " ");
+  presencePage = (location.pathname.split("/").pop() || "index.html").replace(/\.html$/i, "").replace(/[-_]/g, " ");
   const send = () => {
     if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
     httpsCallable(presenceFunctions, "updateStaffPresence")({

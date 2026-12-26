@@ -601,3 +601,40 @@ tr:hover td{background:#f8f8f8!important}
     grid-template-columns:minmax(0,1fr)!important;
   }
 }
+
+
+/* MABROUK SIDE NAV — consistent desktop workstation rail. */
+@media(min-width:641px){
+  body:not(:has(.cart)) .sidebar{
+    position:fixed!important;
+    left:0!important;
+    top:64px!important;
+    bottom:0!important;
+    width:clamp(190px,20vw,230px)!important;
+    max-width:clamp(190px,20vw,230px)!important;
+    height:auto!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    z-index:15!important;
+  }
+  body:not(:has(.cart)) .sidebar .nav{
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:stretch!important;
+    gap:4px!important;
+    width:100%!important;
+    overflow:visible!important;
+  }
+  body:not(:has(.cart)) .sidebar .nav a{
+    display:flex!important;
+    flex:0 0 auto!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+  body:not(:has(.cart)) .main{
+    margin-left:clamp(190px,20vw,230px)!important;
+    width:calc(100% - clamp(190px,20vw,230px))!important;
+    max-width:calc(100% - clamp(190px,20vw,230px))!important;
+    padding-top:64px!important;
+  }
+}

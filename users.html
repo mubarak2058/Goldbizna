@@ -39,17 +39,16 @@ input,select{width:100%;padding:12px;border:1px solid #dfc4c9;border-radius:8px;
  <div class="stat"><span>Pending invitations</span><strong id="pendingCount">—</strong></div>
 </section>
 <section class="panel">
- <h2>Create an employee account</h2>
+ <h2>Invite a staff member</h2>
  <form id="inviteForm">
   <div class="formgrid">
    <div class="field"><label for="company">Company *</label><select id="company" required><option value="">Loading companies…</option></select></div>
    <div class="field"><label for="email">Staff email *</label><input id="email" type="email" required maxlength="160" placeholder="staff@example.com"></div>
-   <div class="field"><label for="staffPassword">Password set by owner *</label><input id="staffPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Create a password (at least 8 characters)"></div>
    <div class="field"><label for="role">Access role *</label><select id="role" required><option value="staff">Staff — daily assigned work</option><option value="manager">Manager — supervise operations</option><option value="viewer">Viewer — read-only access</option><option value="company_admin">Company administrator — manage company users</option></select></div>
   </div>
-  <div class="actions"><button class="primary" id="inviteBtn" type="submit">Create employee account</button><button type="reset">Clear</button><button type="button" id="refreshBtn">Refresh directory</button></div>
+  <div class="actions"><button class="primary" id="inviteBtn" type="submit">Send invitation email</button><button type="reset">Clear</button><button type="button" id="refreshBtn">Refresh directory</button></div>
  </form>
- <p class="hint">You set the password. For an existing Firebase account, this owner action updates its password to the one entered here. Share credentials privately with the employee. Passwords are handled by Firebase Authentication and are never saved in Firestore.</p>
+ <p class="hint">The invited person receives an email from Firebase with a secure link to create or reset their own password. They should use the invited email address and verify it before accepting company access. No password is entered or stored by you.</p>
 </section>
 <section class="panel" id="presencePanel">
  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Live staff monitor</h2><button type="button" id="presenceRefresh">Refresh online status</button></div>
@@ -278,30 +277,29 @@ $("inviteForm").addEventListener("submit",async e=>{
  const payload={
   companyId:$("company").value,
   email:$("email").value.trim().toLowerCase(),
-  password:$("staffPassword").value,
   role:$("role").value
  };
  const selectedCompany=companies.find(company=>company.id===payload.companyId);
- if(!payload.companyId||!payload.email||!payload.password){say("Choose a company, enter the staff email and set a password.", "bad");return;}
- if(payload.password.length<8){say("Use a password with at least 8 characters.", "bad");return;}
- if(!selectedCompany||selectedCompany.status!=="active"){say("The selected company is not active. Activate it before creating employee accounts.", "bad");return;}
- if(!confirm("Create or update the Firebase login for "+payload.email+" in "+(selectedCompany.name||"the selected company")+" with the password you entered? If this email already has an account, its password will be changed."))return;
- busy=true;$("inviteBtn").disabled=true;$("inviteBtn").textContent="Creating employee…";
+ if(!payload.companyId||!payload.email){say("Choose a company and enter the staff email.", "bad");return;}
+ if(!selectedCompany||selectedCompany.status!=="active"){say("The selected company is not active. Activate it before sending invitations.", "bad");return;}
+ if(!confirm("Send a secure password-setup invitation to "+payload.email+" for "+(selectedCompany.name||"the selected company")+"?"))return;
+ busy=true;$("inviteBtn").disabled=true;$("inviteBtn").textContent="Sending invitation…";
  try{
-  const result=await timeout(call("createCompanyEmployee")({
-   companyId:payload.companyId,email:payload.email,password:payload.password,role:payload.role
+  await timeout(call("createCompanyInvitation")({
+   companyId:payload.companyId,email:payload.email,role:payload.role
   }),45000);
-  const data=result.data||{};
-  if(data.alreadyAssigned){
-   say("This employee already belongs to "+(selectedCompany.name||"the company")+". Their password has been updated as requested; their membership and role were left unchanged.", "good");
-  }else{
-   say("Employee login is ready. Company: "+(selectedCompany.name||payload.companyId)+". Role: "+payload.role+". You set the password. Give the credentials to the employee privately.", "good");
-  }
+  await timeout(sendPasswordResetEmail(auth,payload.email,actionCodeSettings),30000);
+  say("Invitation created for "+payload.email+". Firebase has sent an email with a secure link to create their password. Ask them to check their inbox and spam folder, then verify their email before signing in and accepting the invitation.", "good");
   $("inviteForm").reset();fillCompanies();await loadAll();
  }catch(error){
-  say("Employee creation failed: "+(error.message||error.code||"Check your owner access and Firebase Functions deployment."), "bad");
+  const code=error.code||"";
+  if(code==="auth/too-many-requests"){
+   say("Firebase temporarily limited email requests. Wait a little before trying again. If the invitation was already created, do not create another one.", "bad");
+  }else{
+   say("Invitation/email could not be completed: "+(error.message||code||"Check Firebase Functions and Authentication email settings."), "bad");
+  }
  }finally{
-  busy=false;$("inviteBtn").disabled=!ownerReady;$("inviteBtn").textContent="Create employee account";
+  busy=false;$("inviteBtn").disabled=!ownerReady;$("inviteBtn").textContent="Send invitation email";
  }
 });
 async function updateMembership(user,role,status){

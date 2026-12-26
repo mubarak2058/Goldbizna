@@ -92,7 +92,7 @@ html[data-control-theme="emerald"] .field input,html[data-control-theme="emerald
    <div class="field"><label for="workspaceCountry">Country</label><input id="workspaceCountry" maxlength="60"></div>
    <div class="field"><label for="workspaceCurrency">Currency</label><select id="workspaceCurrency"><option value="KES">KES — Kenyan Shilling</option><option value="USD">USD — US Dollar</option><option value="UGX">UGX — Uganda Shilling</option><option value="TZS">TZS — Tanzania Shilling</option></select></div>
    <div class="field"><label for="workspaceDisplayName">Brand display name</label><input id="workspaceDisplayName" maxlength="80"></div>
-   <div class="field full"><label for="workspaceLogo">Logo image URL (HTTPS)</label><input id="workspaceLogo" type="url" maxlength="500" placeholder="https://example.com/logo.png"></div>
+   <div class="field full"><label for="workspaceLogo">Receipt logo image URL (HTTPS)</label><input id="workspaceLogo" type="url" maxlength="500" placeholder="https://example.com/logo.png"><small class="muted">This image appears at the top of the company sales receipt. Paste a direct HTTPS image link.</small><div style="margin-top:10px;padding:14px;background:#fff;border:1px dashed #c9a7aa;border-radius:10px;text-align:center"><img id="workspaceLogoPreview" alt="Receipt logo preview" style="display:none;max-width:220px;max-height:100px;object-fit:contain;margin:auto"><span id="workspaceLogoPreviewEmpty" style="color:#777">No receipt logo selected — the brand name will be shown.</span></div></div>
    <div class="field"><label for="workspaceColor">Primary brand color</label><input id="workspaceColor" type="color" value="#c90024"></div>
   </div>
   <div class="editor-actions"><button class="btn gold" id="saveWorkspace" type="submit">Save workspace</button><button class="btn" id="closeWorkspace" type="button">Close</button></div>
@@ -467,6 +467,8 @@ function drawCompanyList(){
   row.append(info,actions);list.append(row);
  }
 }
+function updateWorkspaceLogoPreview(){const url=$("workspaceLogo").value.trim(),img=$("workspaceLogoPreview"),empty=$("workspaceLogoPreviewEmpty");if(url&&/^https:\/\//i.test(url)){img.src=url;img.style.display="block";empty.style.display="none";img.onerror=()=>{img.style.display="none";empty.textContent="Could not load this image. Check the direct image URL.";empty.style.display="block";};}else{img.removeAttribute("src");img.style.display="none";empty.textContent="No receipt logo selected — the brand name will be shown.";empty.style.display="block";}}
+$("workspaceLogo").addEventListener("input",updateWorkspaceLogoPreview);
 function openWorkspaceEditor(company){
  $("workspaceCompanyId").value=company.id||"";
  $("workspaceName").value=company.name||"";
@@ -477,7 +479,7 @@ function openWorkspaceEditor(company){
  $("workspaceCurrency").value=company.currency||"KES";
  const branding=company.branding||{};
  $("workspaceDisplayName").value=branding.displayName||company.name||"";
- $("workspaceLogo").value=branding.logoUrl||"";
+ $("workspaceLogo").value=branding.logoUrl||"";updateWorkspaceLogoPreview();
  $("workspaceColor").value=/^#[0-9a-fA-F]{6}$/.test(branding.primaryColor||"")?branding.primaryColor:"#c90024";
  $("workspaceEditor").classList.remove("hidden");
  $("workspaceEditor").scrollIntoView({behavior:"smooth",block:"center"});

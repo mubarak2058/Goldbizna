@@ -528,40 +528,45 @@ export const createCompanyEmployee = onCall(async (request) => {
   requirePlatformOwner(request);
   const companyId = cleanText(request.data?.companyId, 128);
   const email = cleanText(request.data?.email, 160).toLowerCase();
+  const password = String(request.data?.password || "");
   const role = cleanText(request.data?.role, 40);
-  const authUid = cleanText(request.data?.authUid, 128);
 
   if (!companyId || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) ||
+      password.length < 8 || password.length > 128 ||
       !["company_admin", "manager", "staff", "viewer"].includes(role)) {
-    throw new HttpsError("invalid-argument", "Choose an active company, enter a valid employee email and select a role.");
+    throw new HttpsError("invalid-argument", "Choose an active company, enter a valid email, set a password of at least 8 characters and select a role.");
   }
 
   const companyRef = db.collection("companies").doc(companyId);
-  const adminAuth = getAuth();
-  let employee;
-  try {
-    employee = authUid
-      ? await adminAuth.getUser(authUid)
-      : await adminAuth.getUserByEmail(email);
-  } catch (error) {
-    if (error.code === "auth/user-not-found") {
-      throw new HttpsError("not-found", "The employee Firebase account was not found. Create the account first.");
-    }
-    throw new HttpsError("internal", "Firebase could not verify the employee account.");
+  const companySnap = await companyRef.get();
+  if (!companySnap.exists) throw new HttpsError("not-found", "Company not found.");
+  if (companySnap.data().status !== "active") {
+    throw new HttpsError("failed-precondition", "Activate this company before creating employee accounts.");
   }
 
-  if ((employee.email || "").toLowerCase() !== email) {
-    throw new HttpsError("permission-denied", "The employee account email does not match the requested email.");
-  }
-  if (employee.disabled) {
-    throw new HttpsError("failed-precondition", "This Firebase account is disabled. Review it before assigning company access.");
-  }
-  if (employee.uid === PLATFORM_OWNER_UID) {
-    throw new HttpsError("failed-precondition", "The platform owner account cannot be added as an employee.");
-  }
-  // Existing accounts may be attached only after their email address is verified.
-  if (!authUid && employee.emailVerified !== true) {
-    throw new HttpsError("failed-precondition", "This email already has an unverified Firebase account. The account was not changed. Verify it first, then try again.");
+  const adminAuth = getAuth();
+  let employee;
+  let accountCreated = false;
+  try {
+    employee = await adminAuth.getUserByEmail(email);
+    if (employee.uid === PLATFORM_OWNER_UID) {
+      throw new HttpsError("failed-precondition", "The platform owner account cannot be used as an employee account.");
+    }
+    if (employee.disabled) {
+      throw new HttpsError("failed-precondition", "This Firebase account is disabled. Enable it before assigning company access.");
+    }
+    employee = await adminAuth.updateUser(employee.uid, { password });
+  } catch (error) {
+    if (error instanceof HttpsError) throw error;
+    if (error.code !== "auth/user-not-found") {
+      throw new HttpsError("internal", "Firebase could not create or update the employee login.");
+    }
+    try {
+      employee = await adminAuth.createUser({ email, password, emailVerified: false, disabled: false });
+      accountCreated = true;
+    } catch (createError) {
+      throw new HttpsError("internal", "Firebase could not create the employee login: " + String(createError.message || createError).slice(0, 180));
+    }
   }
 
   const memberRef = db.collection("companyMemberships").doc(employee.uid + "_" + companyId);
@@ -569,14 +574,12 @@ export const createCompanyEmployee = onCall(async (request) => {
   let alreadyAssigned = false;
 
   await db.runTransaction(async (tx) => {
-    const [companySnap, memberSnap, legacyInviteSnap] = await Promise.all([
+    const [companyCheck, memberSnap, legacyInviteSnap] = await Promise.all([
       tx.get(companyRef), tx.get(memberRef), tx.get(legacyInviteRef)
     ]);
-    if (!companySnap.exists) throw new HttpsError("not-found", "Company not found.");
-    if (companySnap.data().status !== "active") {
-      throw new HttpsError("failed-precondition", "Activate this company before creating employee accounts.");
+    if (!companyCheck.exists || companyCheck.data().status !== "active") {
+      throw new HttpsError("failed-precondition", "The selected company is no longer active.");
     }
-
     if (memberSnap.exists) {
       const existing = memberSnap.data();
       if (existing.uid === employee.uid && existing.email === email && existing.status === "active") {
@@ -589,18 +592,17 @@ export const createCompanyEmployee = onCall(async (request) => {
     tx.create(memberRef, {
       uid: employee.uid,
       companyId,
-      companyName: cleanText(companySnap.data().name, 80),
+      companyName: cleanText(companyCheck.data().name, 80),
       email,
       role,
       status: "active",
-      requireEmailVerification: true,
+      requireEmailVerification: false,
       permissions: defaultModulePermissions(role),
       createdAt: FieldValue.serverTimestamp(),
       createdBy: request.auth.uid,
       updatedAt: FieldValue.serverTimestamp()
     });
 
-    // Convert an older placeholder invitation if one exists; never delete its audit trail.
     if (legacyInviteSnap.exists && legacyInviteSnap.data().status === "invitation_pending") {
       tx.update(legacyInviteRef, {
         status: "converted_to_employee",
@@ -611,24 +613,24 @@ export const createCompanyEmployee = onCall(async (request) => {
     }
 
     tx.create(db.collection("platformAuditLogs").doc(), {
-      action: "membership.employee_created",
-      companyId,
-      email,
-      role,
-      employeeUid: employee.uid,
-      actorUid: request.auth.uid,
-      createdAt: FieldValue.serverTimestamp()
+      action: accountCreated ? "membership.employee_created" : "membership.employee_password_set",
+      companyId, email, role, employeeUid: employee.uid,
+      actorUid: request.auth.uid, createdAt: FieldValue.serverTimestamp()
     });
   });
 
+  if (alreadyAssigned) {
+    await db.collection("platformAuditLogs").add({
+      action: "membership.employee_password_reset",
+      companyId, email, employeeUid: employee.uid,
+      actorUid: request.auth.uid, createdAt: FieldValue.serverTimestamp()
+    });
+  }
+
   return {
-    companyId,
-    email,
-    uid: employee.uid,
-    role,
-    status: "active",
-    emailVerified: employee.emailVerified === true,
-    alreadyAssigned
+    companyId, email, uid: employee.uid, role,
+    status: alreadyAssigned ? "active" : "active",
+    accountCreated, alreadyAssigned, passwordSetByOwner: true
   };
 });
 

@@ -1,5 +1,39 @@
 import { auth } from "./firebase.js";
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
+
+const presenceFunctions = getFunctions(undefined, "us-central1");
+let presenceTimer = 0;
+let presenceSessionId = "";
+let presencePage = "";
+function stopPresence() {
+  if (presenceTimer) window.clearInterval(presenceTimer);
+  presenceTimer = 0;
+  if (presenceSessionId) {
+    httpsCallable(presenceFunctions, "endStaffPresence")({ sessionId: presenceSessionId }).catch(() => {});
+  }
+  presenceSessionId = "";
+}
+function startPresence(user) {
+  stopPresence();
+  if (!user) return;
+  presenceSessionId = (typeof crypto !== "undefined" && crypto.randomUUID)
+    ? crypto.randomUUID().replaceAll("-", "")
+    : "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 18);
+  presencePage = (location.pathname.split("/").pop() || "index.html").replace(/\\.html$/i, "").replace(/[-_]/g, " ");
+  const send = () => {
+    if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
+    httpsCallable(presenceFunctions, "updateStaffPresence")({
+      sessionId: presenceSessionId,
+      page: presencePage.slice(0, 60),
+      device: /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? "Mobile" : "Computer"
+    }).catch(error => console.warn("Staff presence heartbeat failed:", error.code || error.message));
+  };
+  send();
+  presenceTimer = window.setInterval(send, 30000);
+  document.addEventListener("visibilitychange", send);
+  window.addEventListener("pagehide", stopPresence, { once: true });
+}
 
 /*
  * MABROUK TRADER'S access controller
@@ -121,12 +155,15 @@ function startIdleProtection(uid) {
 
 onAuthStateChanged(auth, user => {
   if (!user) {
+    stopPresence();
     clearIdleTimer();
     activeUid = "";
     if (!isLogin) redirectToLogin();
     else document.documentElement.classList.add("mt-auth-ready");
     return;
   }
+
+  if (!isLogin) startPresence(user);
 
   if (isLogin) {
     let freshSignIn = false;

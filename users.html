@@ -44,11 +44,12 @@ input,select{width:100%;padding:12px;border:1px solid #dfc4c9;border-radius:8px;
   <div class="formgrid">
    <div class="field"><label for="company">Company *</label><select id="company" required><option value="">Loading companies…</option></select></div>
    <div class="field"><label for="email">Staff email *</label><input id="email" type="email" required maxlength="160" placeholder="staff@example.com"></div>
+   <div class="field"><label for="staffPassword">Password set by owner *</label><input id="staffPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Create a password (at least 8 characters)"></div>
    <div class="field"><label for="role">Access role *</label><select id="role" required><option value="staff">Staff — daily assigned work</option><option value="manager">Manager — supervise operations</option><option value="viewer">Viewer — read-only access</option><option value="company_admin">Company administrator — manage company users</option></select></div>
   </div>
   <div class="actions"><button class="primary" id="inviteBtn" type="submit">Create employee account</button><button type="reset">Clear</button><button type="button" id="refreshBtn">Refresh directory</button></div>
  </form>
- <p class="hint">Creates the employee login directly, assigns the selected company and role immediately, and sends Firebase verification and password-setup emails automatically. No invitation links to copy or forward. Existing Firebase accounts and their credentials are not overwritten.</p>
+ <p class="hint">You set the password. For an existing Firebase account, this owner action updates its password to the one entered here. Share credentials privately with the employee. Passwords are handled by Firebase Authentication and are never saved in Firestore.</p>
 </section>
 <section class="panel">
  <h2>Staff directory</h2>
@@ -169,68 +170,31 @@ async function loadAll(){
 }
 $("inviteForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!ownerReady||busy)return;
- const payload={companyId:$("company").value,email:$("email").value.trim().toLowerCase(),role:$("role").value};
+ const payload={
+  companyId:$("company").value,
+  email:$("email").value.trim().toLowerCase(),
+  password:$("staffPassword").value,
+  role:$("role").value
+ };
  const selectedCompany=companies.find(company=>company.id===payload.companyId);
- if(!payload.companyId||!payload.email){say("Choose a company and enter a valid employee email.","bad");return;}
- if(!selectedCompany||selectedCompany.status!=="active"){say("The selected company is not active. Activate the company before creating employee accounts.","bad");return;}
- if(!confirm("Create an employee account for "+payload.email+" in "+(selectedCompany.name||"the selected company")+"? Firebase will automatically email verification and password-setup instructions."))return;
+ if(!payload.companyId||!payload.email||!payload.password){say("Choose a company, enter the staff email and set a password.", "bad");return;}
+ if(payload.password.length<8){say("Use a password with at least 8 characters.", "bad");return;}
+ if(!selectedCompany||selectedCompany.status!=="active"){say("The selected company is not active. Activate it before creating employee accounts.", "bad");return;}
+ if(!confirm("Create or update the Firebase login for "+payload.email+" in "+(selectedCompany.name||"the selected company")+" with the password you entered? If this email already has an account, its password will be changed."))return;
  busy=true;$("inviteBtn").disabled=true;$("inviteBtn").textContent="Creating employee…";
- let newAuthAccount=false,provisioned=false;
  try{
-  await timeout(prepareEmployeeAuth(),15000);
-  let employeeCredential=null;
-  try{
-   employeeCredential=await timeout(createUserWithEmailAndPassword(employeeAuth,payload.email,temporaryPassword()),30000);
-   newAuthAccount=true;
-  }catch(authError){
-   if(authError.code!=="auth/email-already-in-use")throw authError;
-   // An existing verified account can be attached without replacing its password.
-   const linked=await timeout(call("createCompanyEmployee")({
-    companyId:payload.companyId,email:payload.email,role:payload.role
-   }),45000);
-   provisioned=true;
-   if(linked.data?.alreadyAssigned){
-    say("This verified Firebase account is already active in "+(selectedCompany.name||"the company")+". No account, password or membership was changed.","good");
-    $("inviteForm").reset();fillCompanies();await loadAll();
-    return;
-   }
-   await timeout(sendPasswordResetEmail(auth,payload.email,actionCodeSettings),30000);
-   say("Existing verified Firebase account connected to "+(selectedCompany.name||"the company")+". A password-setup email has been sent. Its existing account and records were preserved.","good");
-   $("inviteForm").reset();fillCompanies();await loadAll();
-   return;
-  }
-
   const result=await timeout(call("createCompanyEmployee")({
-   companyId:payload.companyId,email:payload.email,role:payload.role,authUid:employeeCredential.user.uid
+   companyId:payload.companyId,email:payload.email,password:payload.password,role:payload.role
   }),45000);
-  provisioned=true;
-
-  const emailResults=await Promise.allSettled([
-   sendEmailVerification(employeeCredential.user,actionCodeSettings),
-   sendPasswordResetEmail(employeeAuth,payload.email,actionCodeSettings)
-  ]);
-  try{await signOut(employeeAuth);}catch(_){}
-  const verificationSent=emailResults[0].status==="fulfilled";
-  const passwordSent=emailResults[1].status==="fulfilled";
-  if(verificationSent&&passwordSent){
-   say("Employee account created and assigned to "+(selectedCompany.name||"the company")+" as "+payload.role+". Firebase has automatically sent the verification email and password-setup email. No invitation link is required.","good");
+  const data=result.data||{};
+  if(data.alreadyAssigned){
+   say("This employee already belongs to "+(selectedCompany.name||"the company")+". Their password has been updated as requested; their membership and role were left unchanged.", "good");
   }else{
-   const failed=[];
-   if(!verificationSent)failed.push("verification email");
-   if(!passwordSent)failed.push("password-setup email");
-   say("Employee account and company access were created, but Firebase could not send the "+failed.join(" and ")+". Resolve Firebase Auth email delivery/quota, then resend the missing email.","bad");
+   say("Employee login is ready. Company: "+(selectedCompany.name||payload.companyId)+". Role: "+payload.role+". You set the password. Give the credentials to the employee privately.", "good");
   }
   $("inviteForm").reset();fillCompanies();await loadAll();
  }catch(error){
-  // Only remove a newly created Auth account on a definite backend rejection.
-  // Keep it on network errors because the server may have completed its write.
-  const code=String(error?.code||"");
-  const definiteFailure=["functions/permission-denied","functions/invalid-argument","functions/not-found","functions/failed-precondition","functions/already-exists"].includes(code);
-  if(newAuthAccount&&!provisioned&&definiteFailure&&employeeAuth.currentUser){
-   try{await deleteUser(employeeAuth.currentUser);}catch(_){}
-   try{await signOut(employeeAuth);}catch(_){}
-  }
-  say("Employee creation failed: "+(error.message||error.code||"Check the company status and Firebase Functions deployment."),"bad");
+  say("Employee creation failed: "+(error.message||error.code||"Check your owner access and Firebase Functions deployment."), "bad");
  }finally{
   busy=false;$("inviteBtn").disabled=!ownerReady;$("inviteBtn").textContent="Create employee account";
  }

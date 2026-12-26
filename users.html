@@ -57,6 +57,12 @@ input,select{width:100%;padding:12px;border:1px solid #dfc4c9;border-radius:8px;
  <p class="hint">Live session updates every 15 seconds. A session is marked offline when its heartbeat has not arrived for 90 seconds.</p>
  <div id="presenceList" class="list"><div class="empty">Loading live staff sessions…</div></div>
 </section>
+<section class="panel" id="mpesaAlertsPanel">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">M-Pesa duplicate payment alarms</h2><button type="button" id="mpesaAlertsRefresh">Refresh alerts</button></div>
+ <p class="hint">Duplicate transaction codes are blocked at the server and recorded here across tills and companies. New alerts refresh automatically.</p>
+ <div class="stats" style="margin:12px 0"><div class="stat"><span>Open duplicate alerts</span><strong id="mpesaOpenCount">—</strong></div></div>
+ <div id="mpesaAlertsList" class="list"><div class="empty">Loading payment alerts…</div></div>
+</section>
 <section class="panel">
  <h2>Staff directory</h2>
  <div class="tools"><input id="search" type="search" placeholder="Search email, user ID or company…"><select id="filter"><option value="all">All statuses</option><option value="active">Active</option><option value="invitation_pending">Invitation pending</option><option value="suspended">Suspended</option><option value="cancelled">Cancelled</option></select></div>
@@ -106,6 +112,62 @@ function durationLabel(seconds){
  if(days)return days+"d "+(hours%24)+"h";
  if(hours)return hours+"h "+(mins%60)+"m";
  return mins+"m";
+}
+let knownMpesaAlertIds=new Set();
+let mpesaAlertRefreshTimer=0;
+function playOwnerMpesaAlert(){
+ try{
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtx)return;
+  const ctx=new AudioCtx(),now=ctx.currentTime;
+  [0,0.32,0.64].forEach((offset,i)=>{
+   const osc=ctx.createOscillator(),gain=ctx.createGain();
+   osc.type="square";osc.frequency.value=i===1?620:880;
+   gain.gain.setValueAtTime(0.0001,now+offset);
+   gain.gain.exponentialRampToValueAtTime(0.18,now+offset+0.02);
+   gain.gain.exponentialRampToValueAtTime(0.0001,now+offset+0.2);
+   osc.connect(gain);gain.connect(ctx.destination);osc.start(now+offset);osc.stop(now+offset+0.22);
+  });
+  setTimeout(()=>ctx.close().catch(()=>{}),1200);
+ }catch(_){}
+}
+async function loadMpesaAlerts(){
+ if(!ownerReady)return;
+ const target=$("mpesaAlertsList");
+ try{
+  const result=await timeout(call("listMpesaDuplicateAlerts")({}),12000);
+  const alerts=Array.isArray(result.data?.alerts)?result.data.alerts:[];
+  const open=alerts.filter(a=>a.status==="open");
+  const newAlerts=open.filter(a=>!knownMpesaAlertIds.has(a.id));
+  if(knownMpesaAlertIds.size&&newAlerts.length)playOwnerMpesaAlert();
+  knownMpesaAlertIds=new Set(alerts.map(a=>a.id));
+  $("mpesaOpenCount").textContent=open.length;
+  target.replaceChildren();
+  if(!alerts.length){target.innerHTML='<div class="empty">No duplicate M-Pesa payment attempts recorded.</div>';return;}
+  alerts.forEach(a=>{
+   const item=document.createElement("div");item.className="user";
+   const info=document.createElement("div");info.style.flex="1";info.style.minWidth="200px";
+   const title=document.createElement("b");title.textContent="🚨 "+(a.code||"M-Pesa code")+" · "+(a.status||"open").toUpperCase();
+   const details=document.createElement("small");
+   details.textContent="Attempted by: "+(a.attemptedEmail||"Unknown staff")+" · Previously used by: "+(a.existingEmail||"Unknown staff")+" · Earlier sale: "+(a.existingSaleId||"—")+" · Blocked sale: "+(a.saleId||"—")+" · Amounts: KSh "+Number(a.existingAmount||0).toFixed(2)+" / KSh "+Number(a.amount||0).toFixed(2)+" · "+(a.createdAt?new Date(a.createdAt).toLocaleString():"Time unavailable");
+   info.append(title,details);item.append(info);
+   if(a.status==="open"){
+    const review=document.createElement("button");review.className="danger";review.textContent="Mark reviewed";
+    review.onclick=async()=>{
+     review.disabled=true;
+     try{await timeout(call("resolveMpesaDuplicateAlert")({alertId:a.id}));say("Duplicate M-Pesa alert marked as reviewed.","good");await loadMpesaAlerts();}
+     catch(error){say("Could not update duplicate alert: "+(error.message||error.code||"server error"),"bad");review.disabled=false;}
+    };
+    item.append(review);
+   }else{
+    const badge=document.createElement("span");badge.className="pill";badge.textContent="REVIEWED";item.append(badge);
+   }
+   target.append(item);
+  });
+ }catch(error){
+  target.textContent="Payment alerts unavailable: "+(error.message||error.code||"Check Firebase Functions deployment.");
+  $("mpesaOpenCount").textContent="—";
+ }
 }
 async function loadPresence(){
  if(!ownerReady)return;
@@ -251,12 +313,13 @@ async function updateMembership(user,role,status){
  finally{busy=false;}
 }
 $("presenceRefresh").addEventListener("click",loadPresence);
+$("mpesaAlertsRefresh").addEventListener("click",loadMpesaAlerts);
 $("refreshBtn").addEventListener("click",loadAll);
 $("search").addEventListener("input",render);$("filter").addEventListener("change",render);
 onAuthStateChanged(auth,user=>{
  if(!user){setLocked("You are not signed in. Sign in with the authorized platform owner account.");return;}
  if(user.uid!==OWNER_UID){setLocked("Access denied. This staff management page is restricted to the platform owner.");return;}
- ownerReady=true;$("sessionState").textContent="Owner verified";$("company").disabled=false;$("inviteBtn").disabled=false;$("refreshBtn").disabled=false;say("Owner session verified. Loading companies, staff and live sessions…","good");loadAll();loadPresence();presenceRefreshTimer=window.setInterval(loadPresence,15000);
+ ownerReady=true;$("sessionState").textContent="Owner verified";$("company").disabled=false;$("inviteBtn").disabled=false;$("refreshBtn").disabled=false;say("Owner session verified. Loading companies, staff and live sessions…","good");loadAll();loadPresence();loadMpesaAlerts();presenceRefreshTimer=window.setInterval(loadPresence,15000);mpesaAlertRefreshTimer=window.setInterval(loadMpesaAlerts,20000);
 });
 </script>
 <script src="app-nav.js" defer></script>

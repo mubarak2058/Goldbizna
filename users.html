@@ -51,6 +51,12 @@ input,select{width:100%;padding:12px;border:1px solid #dfc4c9;border-radius:8px;
  </form>
  <p class="hint">You set the password. For an existing Firebase account, this owner action updates its password to the one entered here. Share credentials privately with the employee. Passwords are handled by Firebase Authentication and are never saved in Firestore.</p>
 </section>
+<section class="panel" id="presencePanel">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">Live staff monitor</h2><button type="button" id="presenceRefresh">Refresh online status</button></div>
+ <div class="stats" style="margin:12px 0"><div class="stat"><span>Online now</span><strong id="onlineCount">—</strong></div><div class="stat"><span>Offline sessions</span><strong id="offlineCount">—</strong></div></div>
+ <p class="hint">Live session updates every 15 seconds. A session is marked offline when its heartbeat has not arrived for 90 seconds.</p>
+ <div id="presenceList" class="list"><div class="empty">Loading live staff sessions…</div></div>
+</section>
 <section class="panel">
  <h2>Staff directory</h2>
  <div class="tools"><input id="search" type="search" placeholder="Search email, user ID or company…"><select id="filter"><option value="all">All statuses</option><option value="active">Active</option><option value="invitation_pending">Invitation pending</option><option value="suspended">Suspended</option><option value="cancelled">Cancelled</option></select></div>
@@ -94,6 +100,43 @@ let ownerReady=false,busy=false,companies=[],memberships=[];
 const call=name=>httpsCallable(functions,name);
 function say(msg,type=""){const n=$("notice");n.textContent=msg;n.className="notice"+(type?" "+type:"");}
 function timeout(p,ms=15000){let t;return Promise.race([p,new Promise((_,rej)=>t=setTimeout(()=>rej(new Error("Request timed out. Please refresh and try again.")),ms))]).finally(()=>clearTimeout(t));}
+let presenceRefreshTimer=0;
+function durationLabel(seconds){
+ const mins=Math.floor((seconds||0)/60),hours=Math.floor(mins/60),days=Math.floor(hours/24);
+ if(days)return days+"d "+(hours%24)+"h";
+ if(hours)return hours+"h "+(mins%60)+"m";
+ return mins+"m";
+}
+async function loadPresence(){
+ if(!ownerReady)return;
+ const target=$("presenceList");
+ try{
+  const result=await timeout(call("listLiveStaffPresence")({}),12000);
+  const sessions=Array.isArray(result.data?.sessions)?result.data.sessions:[];
+  const online=sessions.filter(s=>s.status==="online");
+  $("onlineCount").textContent=online.length;
+  $("offlineCount").textContent=sessions.length-online.length;
+  target.replaceChildren();
+  if(!sessions.length){target.innerHTML='<div class="empty">No staff sessions have reported yet. Staff will appear here after signing in and opening the website.</div>';return;}
+  sessions.forEach(session=>{
+   const item=document.createElement("div");item.className="user";
+   const info=document.createElement("div");info.style.flex="1";info.style.minWidth="180px";
+   const name=document.createElement("b");name.textContent=session.displayName||session.email||"Staff user";
+   const detail=document.createElement("small");
+   const seen=session.lastSeen?new Date(session.lastSeen).toLocaleString():"Not reported";
+   detail.textContent=(session.email||"No email")+" · "+(session.page||"Page unknown")+" · "+(session.device||"Device unknown")+" · Session "+durationLabel(session.durationSeconds)+" · Last seen "+seen;
+   info.append(name,detail);
+   const badge=document.createElement("span");
+   badge.className="pill"+(session.status==="online"?"":" off");
+   badge.textContent=session.status==="online"?"● ONLINE":"● OFFLINE";
+   item.append(info,badge);target.append(item);
+  });
+ }catch(error){
+  target.textContent="Live status unavailable: "+(error.message||error.code||"Check Firebase Functions deployment.");
+  $("onlineCount").textContent="—";$("offlineCount").textContent="—";
+ }
+}
+
 function setLocked(message){ownerReady=false;$("sessionState").textContent="Owner access required";$("company").disabled=true;$("inviteBtn").disabled=true;$("refreshBtn").disabled=true;$("users").textContent=message;$("resultCount").textContent=message;say(message,"bad");}
 function fillCompanies(){
  const select=$("company"),current=select.value;select.replaceChildren();
@@ -207,12 +250,13 @@ async function updateMembership(user,role,status){
  catch(e){say("Membership update failed: "+(e.message||e.code||"Check your owner access and backend deployment."),"bad");}
  finally{busy=false;}
 }
+$("presenceRefresh").addEventListener("click",loadPresence);
 $("refreshBtn").addEventListener("click",loadAll);
 $("search").addEventListener("input",render);$("filter").addEventListener("change",render);
 onAuthStateChanged(auth,user=>{
  if(!user){setLocked("You are not signed in. Sign in with the authorized platform owner account.");return;}
  if(user.uid!==OWNER_UID){setLocked("Access denied. This staff management page is restricted to the platform owner.");return;}
- ownerReady=true;$("sessionState").textContent="Owner verified";$("company").disabled=false;$("inviteBtn").disabled=false;$("refreshBtn").disabled=false;say("Owner session verified. Loading companies and staff…","good");loadAll();
+ ownerReady=true;$("sessionState").textContent="Owner verified";$("company").disabled=false;$("inviteBtn").disabled=false;$("refreshBtn").disabled=false;say("Owner session verified. Loading companies, staff and live sessions…","good");loadAll();loadPresence();presenceRefreshTimer=window.setInterval(loadPresence,15000);
 });
 </script>
 <script src="app-nav.js" defer></script>
